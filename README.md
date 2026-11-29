@@ -11,6 +11,7 @@ Beautiful backgrounds for your screens. A wallpaper sharing platform built with 
 - Email OTP and magic link authentication (passwordless)
 - Optional password sign-in for existing members, with emailed reset links
 - User profiles and personal wallpaper collections
+- Heart wallpapers you can see; everyone sees each image's heart count
 - Invite-only mode with access request flow
 - Admin mode for managing users, invites, and wallpapers
 - Dark / light theme toggle
