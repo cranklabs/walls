@@ -71,6 +71,13 @@
       "when": 1793976744963,
       "tag": "0009_oauth_verification_storage",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795921704055,
+      "tag": "0010_sharing_hearts_views_avatars",
+      "breakpoints": true
     }
   ]
 }
