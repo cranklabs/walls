@@ -7,8 +7,9 @@ import { useState, type ComponentProps } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { authClient } from "@/lib/auth-client"
+import { withReturnPath } from "@/lib/return-path"
 
-export function OtpSignInForm() {
+export function OtpSignInForm({ next = "/" }: { next?: string }) {
   const [email, setEmail] = useState("")
   const [sendingOtp, setSendingOtp] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -49,7 +50,12 @@ export function OtpSignInForm() {
         return
       }
 
-      router.push(`/signin/otp?email=${encodeURIComponent(normalizedEmail)}`)
+      router.push(
+        withReturnPath(
+          `/signin/otp?email=${encodeURIComponent(normalizedEmail)}`,
+          next,
+        ),
+      )
     } catch {
       setError("Something went wrong. Please try again.")
       setSendingOtp(false)
@@ -80,13 +86,13 @@ export function OtpSignInForm() {
       </Button>
       <div className="flex justify-between gap-2 text-xs text-muted-foreground">
         <Link
-          href="/signin/magic-link"
+          href={withReturnPath("/signin/magic-link", next)}
           className="underline-offset-4 hover:underline"
         >
           Use a magic link
         </Link>
         <Link
-          href="/signin/password"
+          href={withReturnPath("/signin/password", next)}
           className="underline-offset-4 hover:underline"
         >
           Use a password

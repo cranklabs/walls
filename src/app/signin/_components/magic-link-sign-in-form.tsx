@@ -7,8 +7,9 @@ import { useState, type ComponentProps } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { authClient } from "@/lib/auth-client"
+import { safeReturnPath, withReturnPath } from "@/lib/return-path"
 
-export function MagicLinkSignInForm() {
+export function MagicLinkSignInForm({ next = "/" }: { next?: string }) {
   const [email, setEmail] = useState("")
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -28,7 +29,7 @@ export function MagicLinkSignInForm() {
 
       const { error: signInError } = await authClient.signIn.magicLink({
         email: normalizedEmail,
-        callbackURL: "/",
+        callbackURL: safeReturnPath(next),
       })
 
       if (signInError) {
@@ -49,7 +50,10 @@ export function MagicLinkSignInForm() {
       }
 
       router.push(
-        `/signin/magic-link?sent=1&email=${encodeURIComponent(normalizedEmail)}`,
+        withReturnPath(
+          `/signin/magic-link?sent=1&email=${encodeURIComponent(normalizedEmail)}`,
+          next,
+        ),
       )
     } catch {
       setError("Something went wrong. Please try again.")
@@ -80,7 +84,7 @@ export function MagicLinkSignInForm() {
         {sending ? "Sending..." : "Send magic link"}
       </Button>
       <Link
-        href="/signin"
+        href={withReturnPath("/signin", next)}
         className="text-center text-xs text-muted-foreground underline-offset-4 hover:underline"
       >
         Use an OTP instead

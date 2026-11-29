@@ -7,8 +7,15 @@ import { useState, type ComponentProps } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { authClient } from "@/lib/auth-client"
+import { safeReturnPath, withReturnPath } from "@/lib/return-path"
 
-export function PasswordSignInForm({ initialEmail }: { initialEmail: string }) {
+export function PasswordSignInForm({
+  initialEmail,
+  next = "/",
+}: {
+  initialEmail: string
+  next?: string
+}) {
   const [email, setEmail] = useState(initialEmail)
   const [password, setPassword] = useState("")
   const [submitting, setSubmitting] = useState(false)
@@ -38,7 +45,7 @@ export function PasswordSignInForm({ initialEmail }: { initialEmail: string }) {
         setSubmitting(false)
         return
       }
-      router.push("/")
+      router.push(safeReturnPath(next))
       router.refresh()
     } catch {
       setError("Something went wrong. Please try again.")
@@ -97,7 +104,10 @@ export function PasswordSignInForm({ initialEmail }: { initialEmail: string }) {
         <Link href={forgotHref} className="underline-offset-4 hover:underline">
           Forgot password?
         </Link>
-        <Link href="/signin" className="underline-offset-4 hover:underline">
+        <Link
+          href={withReturnPath("/signin", next)}
+          className="underline-offset-4 hover:underline"
+        >
           Use a one-time code
         </Link>
       </div>

@@ -275,6 +275,59 @@ test("compatible auth migrations preserve data and prevent duplicate identities"
         }
       },
     )
+    await t.test(
+      "share link grants persist after revocation and cascade with the image",
+      async () => {
+        const fileId = (
+          await client.query(
+            "insert into walls_file(name,base64,uploaded_by,height,width,size) values ('shared.jpeg','c2hhcmVk','original-owner',1,1,6) returning id",
+          )
+        ).rows[0].id
+        const linkId = (
+          await client.query(
+            "insert into walls_share_link(token,file_id,created_by,allow_guests) values ('fixture-token',$1,'original-owner',true) returning id",
+            [fileId],
+          )
+        ).rows[0].id
+        await assert.rejects(
+          client.query(
+            "insert into walls_share_link(token,file_id,created_by) values ('fixture-token',$1,'original-owner')",
+            [fileId],
+          ),
+          { code: "23505" },
+        )
+
+        const grant =
+          "insert into walls_image_access(file_id,user_id,share_link_id) values ($1,'second-owner',$2) on conflict do nothing"
+        await client.query(grant, [fileId, linkId])
+        await client.query(grant, [fileId, linkId])
+        const grants = () =>
+          client.query(
+            "select user_id,share_link_id from walls_image_access where file_id=$1",
+            [fileId],
+          )
+        assert.deepEqual((await grants()).rows, [
+          { user_id: "second-owner", share_link_id: linkId },
+        ])
+
+        await client.query("delete from walls_share_link where id=$1", [linkId])
+        assert.deepEqual((await grants()).rows, [
+          { user_id: "second-owner", share_link_id: null },
+        ])
+
+        await client.query(
+          "insert into walls_share_link(token,file_id,created_by) values ('fixture-token-2',$1,'original-owner')",
+          [fileId],
+        )
+        await client.query("delete from walls_file where id=$1", [fileId])
+        assert.equal((await grants()).rows.length, 0)
+        const links = await client.query(
+          "select count(*)::int as count from walls_share_link where file_id=$1",
+          [fileId],
+        )
+        assert.equal(links.rows[0].count, 0)
+      },
+    )
   } finally {
     await client.end()
     await rm(temporary, { recursive: true })

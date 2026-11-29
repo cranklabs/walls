@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import { getSession } from "@/server/auth"
 import { getHeartState } from "@/server/db/hearts"
 import { getDescendants, getImageMd, getParentName } from "@/server/db/queries"
-import { ensureGuestAccessOrAuth } from "@/server/guest-access"
+import { requireImageAccess } from "@/server/require-image-access"
 
 import { DeleteFile } from "./_components/delete-file"
 import { HeartButton } from "./_components/heart-button"
@@ -18,20 +18,37 @@ import { Nsfw } from "./_components/nsfw"
 import { PublicVisibility } from "./_components/public-visibility"
 import { RemixButton } from "./_components/remix-button"
 import { RenameFile } from "./_components/rename-file"
+import { SharingSection } from "./_components/sharing-section"
 import { VariantOf } from "./_components/variant-of"
 import { VariantsSection } from "./_components/variants-section"
 
 export default async function Page({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  await ensureGuestAccessOrAuth()
-
   const image = await getImageMd(parseInt((await params).id))
   if (!image) {
     notFound()
   }
+
+  const { share } = await searchParams
+  const { access, shareToken } = await requireImageAccess(
+    {
+      id: image.id,
+      ownerId: image.uploader.id,
+      publicVisibility: image.publicVisibility,
+    },
+    {
+      shareToken: typeof share === "string" ? share : null,
+      returnPath: `/walls/${image.id}`,
+    },
+  )
+  const shareQuery = shareToken
+    ? `?share=${encodeURIComponent(shareToken)}`
+    : ""
 
   const session = await getSession()
   const isOwner = session?.user.id == image.uploader.id
@@ -71,9 +88,17 @@ export default async function Page({
           />
         </div>
       ) : null}
-      <div className="break-all text-center">{image.name}</div>
+      <div className="break-all text-center">
+        {image.name}
+        {access.reason === "grant" || access.reason === "link" ? (
+          <Badge variant="secondary" className="ml-2 align-middle">
+            Shared with you
+          </Badge>
+        ) : null}
+      </div>
       <OptimizedImage
         name={image.name}
+        shareToken={shareToken}
         width={1920}
         height={800}
         className="mx-auto max-h-[60vh] w-auto max-w-full object-contain md:max-w-[80vw]"
@@ -81,14 +106,14 @@ export default async function Page({
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
         <div className="col-span-2 row-start-2 flex items-center justify-between gap-4 md:col-span-1 md:row-start-1 md:justify-normal">
           <a
-            href={`/uploads/${image.name}`}
+            href={`/uploads/${image.name}${shareQuery}`}
             download
             className="w-full md:w-auto"
           >
             <Button className="w-full">Download</Button>
           </a>
           <a
-            href={`/uploads/${image.name}`}
+            href={`/uploads/${image.name}${shareQuery}`}
             target="_blank"
             className="w-full md:w-auto"
           >
@@ -132,6 +157,12 @@ export default async function Page({
           </Link>
         </div>
       </div>
+      {isOwner || isAdmin ? (
+        <SharingSection
+          fileId={image.id}
+          publicVisibility={image.publicVisibility}
+        />
+      ) : null}
       <VariantsSection
         descendants={descendants}
         sessionUserId={session?.user.id}

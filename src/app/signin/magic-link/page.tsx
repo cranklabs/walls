@@ -2,6 +2,7 @@ import Link from "next/link"
 import { redirect } from "next/navigation"
 
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { safeReturnPath, withReturnPath } from "@/lib/return-path"
 import { getSession } from "@/server/auth"
 import { isDiscordEnabled } from "@/server/auth/config"
 
@@ -14,10 +15,12 @@ export default async function Page({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  const session = await getSession()
-  if (session) redirect("/")
-
   const params = await searchParams
+  const next = safeReturnPath(params.next)
+
+  const session = await getSession()
+  if (session) redirect(next)
+
   const sent = params.sent === "1"
   const email = typeof params.email === "string" ? params.email : null
 
@@ -51,7 +54,7 @@ export default async function Page({
                 {`If you don't see it, check your spam folder.`}
               </p>
               <Link
-                href="/signin/magic-link"
+                href={withReturnPath("/signin/magic-link", next)}
                 className="text-xs text-muted-foreground underline-offset-4 hover:underline"
               >
                 Send another magic link
@@ -61,7 +64,7 @@ export default async function Page({
             <>
               {isDiscordEnabled && (
                 <>
-                  <DiscordSignInButton />
+                  <DiscordSignInButton next={next} />
                   <p className="text-xs text-muted-foreground">
                     or sign in by email
                   </p>
@@ -70,7 +73,7 @@ export default async function Page({
               <p className="max-w-72 text-center text-sm text-muted-foreground">
                 Enter your email to receive a sign-in link.
               </p>
-              <MagicLinkSignInForm />
+              <MagicLinkSignInForm next={next} />
             </>
           )}
         </CardContent>

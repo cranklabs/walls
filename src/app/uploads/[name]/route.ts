@@ -1,8 +1,14 @@
 import { getImage, getOptimizedImage } from "@/server/db/queries"
-import { canAccessAsGuest } from "@/server/guest-access"
+import { checkImageAccessByName } from "@/server/image-access"
 
 const VALID_FORMATS = ["webp", "jpeg", "avif"] as const
 type ImageFormat = (typeof VALID_FORMATS)[number]
+
+const PUBLIC_CACHE = "public, max-age=31536000, immutable"
+// Restricted images must never be stored by shared caches, and browsers should
+// re-check access soon so removed grants and revoked links take effect.
+const PRIVATE_CACHE = "private, max-age=300"
+const NO_STORE = "private, no-store"
 
 const CONTENT_TYPES: Record<ImageFormat, string> = {
   webp: "image/webp",
@@ -14,13 +20,32 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ name: string }> },
 ) {
-  const allowed = await canAccessAsGuest()
-  if (!allowed) {
-    return new Response("Unauthorized", { status: 401 })
-  }
-
   const name = (await params).name
   const url = new URL(req.url)
+
+  const result = await checkImageAccessByName(name, {
+    shareToken: url.searchParams.get("share")?.slice(0, 64),
+  })
+  if (!result) {
+    return new Response("Not found", {
+      status: 404,
+      headers: { "Cache-Control": NO_STORE },
+    })
+  }
+  if (!result.decision.allowed) {
+    return result.decision.reason === "signin"
+      ? new Response("Unauthorized", {
+          status: 401,
+          headers: { "Cache-Control": NO_STORE },
+        })
+      : new Response("Not found", {
+          status: 404,
+          headers: { "Cache-Control": NO_STORE },
+        })
+  }
+  const cacheControl = result.image.publicVisibility
+    ? PUBLIC_CACHE
+    : PRIVATE_CACHE
   const w = url.searchParams.get("w")
   const q = url.searchParams.get("q")
   const f = url.searchParams.get("f")
@@ -55,7 +80,7 @@ export async function GET(
       headers: {
         "Content-Type": CONTENT_TYPES[format],
         "Content-Length": buffer.byteLength.toString(),
-        "Cache-Control": "public, max-age=31536000, immutable",
+        "Cache-Control": cacheControl,
       },
     })
   }
@@ -71,7 +96,7 @@ export async function GET(
     headers: {
       "Content-Type": "image/jpeg",
       "Content-Length": buffer.byteLength.toString(),
-      "Cache-Control": "public, max-age=31536000, immutable",
+      "Cache-Control": cacheControl,
     },
   })
 }

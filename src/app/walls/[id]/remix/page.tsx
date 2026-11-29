@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation"
 
 import { getSession } from "@/server/auth"
 import { getImageMd } from "@/server/db/queries"
-import { ensureGuestAccessOrAuth } from "@/server/guest-access"
+import { requireImageAccess } from "@/server/require-image-access"
 
 import { RemixEditor } from "./_components/RemixEditor"
 
@@ -11,8 +11,6 @@ export default async function Page({
 }: {
   params: Promise<{ id: string }>
 }) {
-  await ensureGuestAccessOrAuth()
-
   const { id } = await params
   const nextPath = `/walls/${id}/remix`
   const session = await getSession()
@@ -34,6 +32,15 @@ export default async function Page({
   if (!source) {
     notFound()
   }
+
+  await requireImageAccess(
+    {
+      id: source.id,
+      ownerId: source.uploader.id,
+      publicVisibility: source.publicVisibility,
+    },
+    { returnPath: nextPath },
+  )
 
   const isAdmin = session.user.isAdmin === true
   const isOwner = session.user.id === source.uploader.id

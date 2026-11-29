@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { safeReturnPath } from "@/lib/return-path"
 import { getSession } from "@/server/auth"
 
 import { AuthCardTitle } from "../_components/auth-card-title"
@@ -11,10 +12,12 @@ export default async function Page({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  const session = await getSession()
-  if (session) redirect("/")
-
   const params = await searchParams
+  const next = safeReturnPath(params.next)
+
+  const session = await getSession()
+  if (session) redirect(next)
+
   const email = typeof params.email === "string" ? params.email : ""
 
   return (
@@ -35,7 +38,7 @@ export default async function Page({
           <p className="text-center text-sm text-muted-foreground">
             Sign in with your email and password.
           </p>
-          <PasswordSignInForm initialEmail={email} />
+          <PasswordSignInForm initialEmail={email} next={next} />
         </CardContent>
       </Card>
     </div>

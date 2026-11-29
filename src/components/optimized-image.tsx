@@ -8,6 +8,7 @@ export function OptimizedImage({
   format = "webp",
   className,
   alt,
+  shareToken,
 }: {
   name: string
   width: number
@@ -16,10 +17,13 @@ export function OptimizedImage({
   format?: "webp" | "jpeg" | "avif"
   className?: string
   alt?: string
+  /** Share link token for viewers who can only see the image through a link. */
+  shareToken?: string | null
 }) {
+  const share = shareToken ? `&share=${encodeURIComponent(shareToken)}` : ""
   return (
     <Image
-      src={`/uploads/${name}?w=${width}&q=${quality}&f=${format}`}
+      src={`/uploads/${name}?w=${width}&q=${quality}&f=${format}${share}`}
       alt={alt ?? name}
       width={width}
       height={height}

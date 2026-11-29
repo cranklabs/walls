@@ -11,8 +11,15 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp"
 import { authClient } from "@/lib/auth-client"
+import { safeReturnPath, withReturnPath } from "@/lib/return-path"
 
-export function VerifyOtpForm({ email }: { email: string }) {
+export function VerifyOtpForm({
+  email,
+  next = "/",
+}: {
+  email: string
+  next?: string
+}) {
   const [otp, setOtp] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -33,7 +40,7 @@ export function VerifyOtpForm({ email }: { email: string }) {
       return
     }
 
-    router.push("/")
+    router.push(safeReturnPath(next))
     router.refresh()
   }
 
@@ -67,7 +74,7 @@ export function VerifyOtpForm({ email }: { email: string }) {
       </Button>
       {error && <p className="text-center text-sm text-destructive">{error}</p>}
       <Link
-        href="/signin"
+        href={withReturnPath("/signin", next)}
         className="text-xs text-muted-foreground underline-offset-4 hover:underline"
       >
         Use a different email

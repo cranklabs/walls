@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { safeReturnPath, withReturnPath } from "@/lib/return-path"
 import { getSession } from "@/server/auth"
 
 import { VerifyOtpForm } from "../_components/verify-otp-form"
@@ -10,12 +11,14 @@ export default async function Page({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  const session = await getSession()
-  if (session) redirect("/")
-
   const params = await searchParams
+  const next = safeReturnPath(params.next)
+
+  const session = await getSession()
+  if (session) redirect(next)
+
   const email = typeof params.email === "string" ? params.email : null
-  if (!email) redirect("/signin")
+  if (!email) redirect(withReturnPath("/signin", next))
 
   return (
     <div className="flex grow items-center justify-center">
@@ -36,7 +39,7 @@ export default async function Page({
           <p className="max-w-72 break-all text-center text-xs text-muted-foreground/70">
             {email}
           </p>
-          <VerifyOtpForm email={email} />
+          <VerifyOtpForm email={email} next={next} />
           <p className="mt-2 text-center text-xs text-muted-foreground/70">
             {`If you don't see it, check your spam folder.`}
           </p>

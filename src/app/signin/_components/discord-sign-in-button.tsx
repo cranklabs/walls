@@ -5,8 +5,9 @@ import { FaDiscord } from "react-icons/fa"
 
 import { Button } from "@/components/ui/button"
 import { authClient } from "@/lib/auth-client"
+import { safeReturnPath } from "@/lib/return-path"
 
-export function DiscordSignInButton() {
+export function DiscordSignInButton({ next = "/" }: { next?: string }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -16,7 +17,7 @@ export function DiscordSignInButton() {
     try {
       const { error: signInError } = await authClient.signIn.social({
         provider: "discord",
-        callbackURL: "/",
+        callbackURL: safeReturnPath(next),
         errorCallbackURL: "/signin",
       })
       if (signInError) {
