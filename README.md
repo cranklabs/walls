@@ -12,6 +12,7 @@ Beautiful backgrounds for your screens. A wallpaper sharing platform built with 
 - Optional password sign-in for existing members, with emailed reset links
 - User profiles and personal wallpaper collections
 - Heart wallpapers you can see; everyone sees each image's heart count
+- Image view counts (one view per browser tab session; owners' own views are not counted)
 - Private wallpapers that only their owner, admins and invited people can see
 - Share links for any wallpaper: members who open a link keep access until the owner removes it, and each link can optionally let signed-out visitors view the wallpaper
 - Invite-only mode with access request flow

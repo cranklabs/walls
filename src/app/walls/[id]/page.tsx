@@ -21,6 +21,7 @@ import { RenameFile } from "./_components/rename-file"
 import { SharingSection } from "./_components/sharing-section"
 import { VariantOf } from "./_components/variant-of"
 import { VariantsSection } from "./_components/variants-section"
+import { ViewCount } from "./_components/view-count"
 
 export default async function Page({
   params,
@@ -122,11 +123,16 @@ export default async function Page({
             </Button>
           </a>
         </div>
-        <div className="row-start-1 flex items-center gap-2 whitespace-nowrap md:justify-center">
+        <div className="row-start-1 flex flex-wrap items-center gap-2 whitespace-nowrap md:justify-center">
           <Badge>
             {image.width}x{image.height}
           </Badge>
           <Badge>{prettyBytes(image.size)}</Badge>
+          <ViewCount
+            id={image.id}
+            viewCount={image.viewCount}
+            shareToken={shareToken}
+          />
           <HeartButton
             id={image.id}
             count={hearts.count}
