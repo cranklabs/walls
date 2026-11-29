@@ -21,6 +21,7 @@ import { RenameFile } from "./_components/rename-file"
 import { SharingSection } from "./_components/sharing-section"
 import { VariantOf } from "./_components/variant-of"
 import { VariantsSection } from "./_components/variants-section"
+import { ViewCount } from "./_components/view-count"
 
 export default async function Page({
   params,
@@ -127,6 +128,7 @@ export default async function Page({
             {image.width}x{image.height}
           </Badge>
           <Badge>{prettyBytes(image.size)}</Badge>
+          <ViewCount id={image.id} viewCount={image.viewCount} />
           <HeartButton
             id={image.id}
             count={hearts.count}

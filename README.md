@@ -7,6 +7,7 @@ Beautiful backgrounds for your screens. A wallpaper sharing platform built with 
 - Browse a public gallery of wallpapers with a masonry-style layout
 - Upload wallpapers via drag-and-drop or by pasting an image URL
 - NSFW content filtering (None / Mild / All)
+- Image view counts (one view per browser tab session; owners' own views are not counted)
 - Discord OAuth sign-in using a verified Discord email, with existing-account linking
 - Email OTP and magic link authentication (passwordless)
 - Optional password sign-in for existing members, with emailed reset links

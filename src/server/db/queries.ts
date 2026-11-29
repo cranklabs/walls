@@ -184,6 +184,7 @@ export async function getImageMd(id: number) {
       publicVisibility: file.publicVisibility,
       parentId: file.parentId,
       remixConfig: file.remixConfig,
+      viewCount: file.viewCount,
     })
     .from(file)
     .where(eq(file.id, id))
@@ -241,6 +242,7 @@ export async function getImageMd(id: number) {
     publicVisibility: file_publicVisibility,
     parentId: file_parentId,
     remixConfig: file_remixConfig,
+    viewCount: _file_info[0].viewCount,
   }
 }
 
