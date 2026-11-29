@@ -10,7 +10,9 @@ Beautiful backgrounds for your screens. A wallpaper sharing platform built with 
 - Discord OAuth sign-in using a verified Discord email, with existing-account linking
 - Email OTP and magic link authentication (passwordless)
 - Optional password sign-in for existing members, with emailed reset links
-- User profiles and personal wallpaper collections
+- User profiles with wall, heart and view totals; private wallpapers appear on a profile only for their owner and admins
+- Editable profile picture and display name (uploads are cropped to a 256×256 WebP with metadata removed; signing in with Discord never replaces an uploaded picture)
+- Personal wallpaper collections
 - Heart wallpapers you can see; everyone sees each image's heart count
 - Image view counts (one view per browser tab session; owners' own views are not counted)
 - Private wallpapers that only their owner, admins and invited people can see

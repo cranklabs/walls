@@ -77,7 +77,7 @@ export async function Navbar() {
                   className="rounded-full"
                 />
               ) : (
-                <PiUser className="sm:hidden" />
+                <PiUser className={session.user.name ? "sm:hidden" : ""} />
               )}
               <span className="hidden max-w-48 truncate sm:inline">
                 {session.user.name}
