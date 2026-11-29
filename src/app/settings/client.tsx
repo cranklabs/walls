@@ -28,6 +28,7 @@ import type {
 import type { _getSettings } from "@/server/settings"
 
 import { PasswordSettings } from "./password-settings"
+import { ProfileSettings } from "./profile-settings"
 
 const DarkModeToggle = dynamic(
   () => import("./dark-mode-toggle").then((mod) => mod.DarkModeToggle),
@@ -46,6 +47,7 @@ export function Settings({
   settings,
   isAdmin,
   currentUserId,
+  profile,
   email,
   hasPassword,
   adminData,
@@ -53,6 +55,7 @@ export function Settings({
   settings: Awaited<ReturnType<typeof _getSettings>>
   isAdmin: boolean
   currentUserId: string
+  profile: { name: string | null; image: string | null }
   email: string
   hasPassword: boolean
   adminData: AdminData | null
@@ -60,6 +63,7 @@ export function Settings({
   return (
     <div className="mx-auto w-full px-4 md:w-4/5 md:px-0">
       <div className="font-clash text-4xl font-bold">Settings</div>
+      <ProfileSettings userId={currentUserId} {...profile} />
       <Card className="mt-4">
         <div className="flex items-center justify-between gap-4">
           <div className="flex flex-col">

@@ -1,5 +1,6 @@
 "use client"
 
+import { Lock } from "lucide-react"
 import Link from "next/link"
 import { useMemo, useState } from "react"
 
@@ -9,7 +10,7 @@ import { cn } from "@/lib/utils"
 export function Wall({
   images,
 }: {
-  images: { id: number; name: string; nsfw: number }[]
+  images: { id: number; name: string; nsfw: number; isPrivate?: boolean }[]
 }) {
   const [nsfwFilter, setNsfwFilter] = useState<"none" | "mild" | "all">("none")
 
@@ -58,16 +59,32 @@ export function Wall({
 
       <div className="columns-3xs gap-4">
         {filteredImages.map((image) => (
-          <Link key={image.id} href={`/walls/${image.id}`} className="">
+          <Link
+            key={image.id}
+            href={`/walls/${image.id}`}
+            className={
+              image.isPrivate ? "relative block break-inside-avoid" : ""
+            }
+          >
             <OptimizedImage
               name={image.name}
               width={400}
               height={400}
               className="mb-4 w-full rounded-lg transition-transform hover:scale-105"
             />
+            {image.isPrivate ? <PrivateBadge /> : null}
           </Link>
         ))}
       </div>
     </div>
+  )
+}
+
+function PrivateBadge() {
+  return (
+    <span className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-xs font-medium text-white backdrop-blur">
+      <Lock className="size-3" aria-hidden />
+      Private
+    </span>
   )
 }

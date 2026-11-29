@@ -300,6 +300,32 @@ test("a stored block is rechecked immediately before session creation", async (t
   assert.equal(f.data.session.length, 0)
 })
 
+test("Discord sign-in keeps a profile picture uploaded to Walls", async (t) => {
+  const image = "/avatars/original-owner?v=1764417600000"
+  const f = fixture(t, {
+    users: [user({ image })],
+    accounts: [account()],
+    profile: { avatar: "a_discordavatarhash", global_name: "New Discord Name" },
+  })
+  const response = await f.callback()
+  assert.equal(response.headers.get("location"), `${baseURL}/`)
+  assert.equal(f.data.user[0].image, image)
+  assert.equal(f.data.user[0].name, "Original Name")
+})
+
+test("linking Discord to an existing user keeps their profile picture", async (t) => {
+  const image = "/avatars/original-owner?v=1764417600000"
+  const f = fixture(t, {
+    users: [user({ image })],
+    accounts: [account("google")],
+    profile: { avatar: "a_discordavatarhash" },
+  })
+  const response = await f.callback()
+  assert.equal(response.headers.get("location"), `${baseURL}/`)
+  assert.equal(f.data.account.length, 2)
+  assert.equal(f.data.user[0].image, image)
+})
+
 test("missing OAuth state cookies fail closed before token exchange", async (t) => {
   const f = fixture(t, { users: [user()], accounts: [account()] })
   const response = await f.callback({ omitCookie: true })

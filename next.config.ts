@@ -11,6 +11,12 @@ const config: NextConfig = {
   cacheComponents: true,
   serverExternalPackages: ["@resvg/resvg-js", "sharp"],
   images: {
+    localPatterns: [
+      // Uploaded avatars carry a `?v=` cache-busting version.
+      { pathname: "/avatars/**" },
+      // Next's default: any other local image, without a query string.
+      { pathname: "**", search: "" },
+    ],
     remotePatterns: [
       {
         hostname: "cdn.discordapp.com",

@@ -48,6 +48,7 @@ export default async function Page() {
       settings={settings}
       isAdmin={!!user.isAdmin}
       currentUserId={user.id}
+      profile={{ name: user.name ?? null, image: user.image ?? null }}
       email={user.email}
       hasPassword={hasPassword}
       adminData={adminData}
