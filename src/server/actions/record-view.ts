@@ -25,7 +25,7 @@ export async function recordView({
     return { status: "error" as const, message: "Invalid image" }
   }
   const token =
-    typeof shareToken === "string" && shareToken.length <= 256
+    typeof shareToken === "string" && shareToken.length <= 64
       ? shareToken
       : null
 

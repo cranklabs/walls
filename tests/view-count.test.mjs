@@ -11,13 +11,22 @@ import {
 } from "../src/lib/view-count.ts"
 
 test("view counts use compact labels with exact tooltips", () => {
-  assert.deepEqual(describeViewCount(0), { label: "0 views", title: "0 views" })
-  assert.deepEqual(describeViewCount(1), { label: "1 view", title: "1 view" })
-  assert.deepEqual(describeViewCount(999), {
-    label: "999 views",
-    title: "999 views",
+  assert.deepEqual(describeViewCount(0), {
+    short: "0",
+    unit: "views",
+    label: "0 views",
+    title: "0 views",
   })
+  assert.deepEqual(describeViewCount(1), {
+    short: "1",
+    unit: "view",
+    label: "1 view",
+    title: "1 view",
+  })
+  assert.equal(describeViewCount(999).label, "999 views")
   assert.deepEqual(describeViewCount(1234), {
+    short: "1.2K",
+    unit: "views",
     label: "1.2K views",
     title: "1,234 views",
   })

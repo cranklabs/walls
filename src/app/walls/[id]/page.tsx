@@ -123,12 +123,16 @@ export default async function Page({
             </Button>
           </a>
         </div>
-        <div className="row-start-1 flex items-center gap-2 whitespace-nowrap md:justify-center">
+        <div className="row-start-1 flex flex-wrap items-center gap-2 whitespace-nowrap md:justify-center">
           <Badge>
             {image.width}x{image.height}
           </Badge>
           <Badge>{prettyBytes(image.size)}</Badge>
-          <ViewCount id={image.id} viewCount={image.viewCount} />
+          <ViewCount
+            id={image.id}
+            viewCount={image.viewCount}
+            shareToken={shareToken}
+          />
           <HeartButton
             id={image.id}
             count={hearts.count}

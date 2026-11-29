@@ -30,9 +30,12 @@ function viewStorage(): ViewStorage {
 export function ViewCount({
   id,
   viewCount,
+  shareToken,
 }: {
   id: number
   viewCount: number
+  /** Share token the viewer relies on, so guests on share links are counted. */
+  shareToken?: string | null
 }) {
   const [recorded, setRecorded] = useState<{ id: number; count: number }>()
 
@@ -40,7 +43,6 @@ export function ViewCount({
     const storage = viewStorage()
     if (!claimView(storage, id)) return
 
-    const shareToken = new URLSearchParams(window.location.search).get("share")
     recordView({ id, shareToken })
       .then((result) => {
         if (result.status === "success") {
@@ -50,15 +52,16 @@ export function ViewCount({
         }
       })
       .catch(() => releaseView(storage, id))
-  }, [id])
+  }, [id, shareToken])
 
   const count = recorded?.id === id ? recorded.count : viewCount
-  const { label, title } = describeViewCount(count)
+  const { short, unit, title } = describeViewCount(count)
 
   return (
-    <Badge title={title} className="gap-1">
-      <Eye className="size-3" aria-hidden />
-      {label}
+    <Badge title={title} className="gap-1 tabular-nums">
+      <Eye className="size-3.5 shrink-0" aria-hidden />
+      {short}
+      <span className="sr-only sm:not-sr-only">{unit}</span>
     </Badge>
   )
 }

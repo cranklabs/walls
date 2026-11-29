@@ -4,11 +4,17 @@ const compactFormat = new Intl.NumberFormat("en-US", {
 })
 const fullFormat = new Intl.NumberFormat("en-US")
 
-/** Short badge label ("1.2K views") plus the exact count for a tooltip. */
+/**
+ * Compact badge text ("1.2K" + "views") plus the exact count for a tooltip
+ * ("1,234 views").
+ */
 export function describeViewCount(count: number) {
   const unit = count === 1 ? "view" : "views"
+  const short = compactFormat.format(count)
   return {
-    label: `${compactFormat.format(count)} ${unit}`,
+    short,
+    unit,
+    label: `${short} ${unit}`,
     title: `${fullFormat.format(count)} ${unit}`,
   }
 }
