@@ -6,6 +6,7 @@ import {
   integer,
   jsonb,
   pgTableCreator,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -183,6 +184,7 @@ export const file = createTable(
     publicVisibility: boolean("public_visibility").notNull().default(false),
     parentId: integer("parent_id"),
     remixConfig: jsonb("remix_config"),
+    viewCount: integer("view_count").notNull().default(0),
   },
   (t) => [
     index("file_parent_id_idx").on(t.parentId),
@@ -215,6 +217,77 @@ export const appSettings = createTable("app_settings", {
   key: varchar("key", { length: 255 }).primaryKey(),
   value: varchar("value", { length: 255 }).notNull(),
 })
+
+export const userAvatar = createTable("user_avatar", {
+  userId: varchar("user_id", { length: 255 })
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  base64: text("base64").notNull(),
+  contentType: varchar("content_type", { length: 64 }).notNull(),
+  updatedAt: timestamp("updated_at", { mode: "date", withTimezone: true })
+    .notNull()
+    .defaultNow(),
+})
+
+export const heart = createTable(
+  "heart",
+  {
+    fileId: integer("file_id")
+      .notNull()
+      .references(() => file.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 255 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { mode: "date", withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.fileId, t.userId] }),
+    index("heart_user_id_idx").on(t.userId),
+  ],
+)
+
+export const shareLink = createTable(
+  "share_link",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    token: varchar("token", { length: 64 }).notNull().unique(),
+    fileId: integer("file_id")
+      .notNull()
+      .references(() => file.id, { onDelete: "cascade" }),
+    createdBy: varchar("created_by", { length: 255 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    allowGuests: boolean("allow_guests").notNull().default(false),
+    createdAt: timestamp("created_at", { mode: "date", withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("share_link_file_id_idx").on(t.fileId)],
+)
+
+export const imageAccess = createTable(
+  "image_access",
+  {
+    fileId: integer("file_id")
+      .notNull()
+      .references(() => file.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 255 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    shareLinkId: integer("share_link_id").references(() => shareLink.id, {
+      onDelete: "set null",
+    }),
+    grantedAt: timestamp("granted_at", { mode: "date", withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.fileId, t.userId] }),
+    index("image_access_user_id_idx").on(t.userId),
+  ],
+)
 
 export const inviteRequest = createTable("invite_request", {
   id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
