@@ -20,7 +20,7 @@
     "start": "next start",
     "start:infisical": "infisical run --env=dev -- next start",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "test:db": "node --experimental-strip-types --test tests/auth-schema.integration.mjs",
+    "test:db": "node --experimental-strip-types --test tests/*.integration.mjs",
     "typecheck": "tsc --noEmit"
   },
   "overrides": {

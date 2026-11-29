@@ -8,10 +8,12 @@ import { OptimizedImage } from "@/components/optimized-image"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { getSession } from "@/server/auth"
+import { getHeartState } from "@/server/db/hearts"
 import { getDescendants, getImageMd, getParentName } from "@/server/db/queries"
 import { ensureGuestAccessOrAuth } from "@/server/guest-access"
 
 import { DeleteFile } from "./_components/delete-file"
+import { HeartButton } from "./_components/heart-button"
 import { Nsfw } from "./_components/nsfw"
 import { PublicVisibility } from "./_components/public-visibility"
 import { RemixButton } from "./_components/remix-button"
@@ -39,6 +41,7 @@ export default async function Page({
     ...descendant,
     nsfw: descendant.nsfw > 0,
   }))
+  const hearts = await getHeartState(image.id, session?.user.id)
 
   return (
     <div className="flex flex-grow flex-col gap-4 p-2 px-4 md:mx-auto md:w-[90%] md:justify-center md:p-0">
@@ -99,6 +102,14 @@ export default async function Page({
             {image.width}x{image.height}
           </Badge>
           <Badge>{prettyBytes(image.size)}</Badge>
+          <HeartButton
+            id={image.id}
+            count={hearts.count}
+            hearted={hearts.hearted}
+            viewer={
+              !session ? "guest" : session.user.blocked ? "blocked" : "member"
+            }
+          />
         </div>
         <div className="flex min-w-0 items-center justify-end gap-4">
           <p className="hidden shrink-0 md:block">Uploaded by</p>
