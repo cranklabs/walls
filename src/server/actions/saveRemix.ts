@@ -10,6 +10,7 @@ import { getSession } from "../auth"
 import { db } from "../db"
 import { existsFileName, getImage, getImageMd, insertFile } from "../db/queries"
 import { file } from "../db/schema"
+import { checkImageAccess } from "../image-access"
 import { FONTS } from "../remix/font-metadata"
 import { buildRemixSvg } from "../remix/svg"
 import {
@@ -133,8 +134,15 @@ export async function saveRemix(input: {
     if (!isOwner && !isAdmin) {
       return { status: "error", message: "You do not own this image" }
     }
-  } else if (!isOwner && !isAdmin && !sourceMd.publicVisibility) {
-    return { status: "error", message: "Source wallpaper is private" }
+  } else if (!isOwner && !isAdmin) {
+    const access = await checkImageAccess({
+      id: sourceMd.id,
+      ownerId: sourceMd.uploader.id,
+      publicVisibility: sourceMd.publicVisibility,
+    })
+    if (!access.allowed) {
+      return { status: "error", message: "Source wallpaper is private" }
+    }
   }
 
   const imageBytes = await getImage(sourceMd.name)

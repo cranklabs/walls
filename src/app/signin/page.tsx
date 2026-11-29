@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { safeReturnPath } from "@/lib/return-path"
 import { getSession } from "@/server/auth"
 import { isDiscordEnabled } from "@/server/auth/config"
 
@@ -13,10 +14,12 @@ export default async function Page({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  const session = await getSession()
-  if (session) redirect("/")
-
   const params = await searchParams
+  const next = safeReturnPath(params.next)
+
+  const session = await getSession()
+  if (session) redirect(next)
+
   const error =
     typeof params.error === "string"
       ? params.error
@@ -39,7 +42,7 @@ export default async function Page({
           <SignInError error={error} />
           {isDiscordEnabled && (
             <>
-              <DiscordSignInButton />
+              <DiscordSignInButton next={next} />
               <p className="text-xs text-muted-foreground">
                 or sign in by email
               </p>
@@ -48,7 +51,7 @@ export default async function Page({
           <p className="text-center text-sm text-muted-foreground">
             Enter your email to receive a one-time password.
           </p>
-          <OtpSignInForm />
+          <OtpSignInForm next={next} />
         </CardContent>
       </Card>
     </div>
