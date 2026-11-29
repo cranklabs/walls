@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.14.0](https://github.com/cranklabs/walls/compare/v1.13.1...v1.14.0) (2026-11-29)
+
+
+### Features
+
+* add schema and access policy for sharing, hearts, views and avatars ([#68](https://github.com/cranklabs/walls/issues/68)) ([c7900bc](https://github.com/cranklabs/walls/commit/c7900bcaf20faf12a3622543f158ae10c2722d47))
+* editable profile pictures and a refreshed profile page ([#73](https://github.com/cranklabs/walls/issues/73)) ([d30a3cb](https://github.com/cranklabs/walls/commit/d30a3cba7b9371b096526ad0870034a3666d092a))
+* hearts for images ([#70](https://github.com/cranklabs/walls/issues/70)) ([0813355](https://github.com/cranklabs/walls/commit/0813355f78e52f97c53088201f9c57404342ce4a)), closes [#67](https://github.com/cranklabs/walls/issues/67)
+* share links for images ([#71](https://github.com/cranklabs/walls/issues/71)) ([50ce549](https://github.com/cranklabs/walls/commit/50ce549c7105ef9d4fe905f4cad11c740d44f6bd)), closes [#65](https://github.com/cranklabs/walls/issues/65)
+* show image view counts ([#72](https://github.com/cranklabs/walls/issues/72)) ([e2f4d8f](https://github.com/cranklabs/walls/commit/e2f4d8f1bec365f4d9f4f58a3626d07112bc0b11))
+
 ## [1.13.1](https://github.com/cranklabs/walls/compare/v1.13.0...v1.13.1) (2026-11-16)
 
 
