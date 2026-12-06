@@ -8,9 +8,11 @@ import { SharingPanel } from "./sharing-panel"
 export async function SharingSection({
   fileId,
   publicVisibility,
+  className,
 }: {
   fileId: number
   publicVisibility: boolean
+  className?: string
 }) {
   const [links, people] = await Promise.all([
     getShareLinks(fileId),
@@ -22,6 +24,7 @@ export async function SharingSection({
     <SharingPanel
       fileId={fileId}
       publicVisibility={publicVisibility}
+      className={className}
       links={links.map((link) => ({
         id: link.id,
         url: `${baseUrl}/s/${link.token}`,

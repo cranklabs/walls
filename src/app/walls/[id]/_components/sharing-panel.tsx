@@ -1,6 +1,6 @@
 "use client"
 
-import { Copy, Link2, Trash2, UserMinus } from "lucide-react"
+import { Copy, Link2, Share2, Trash2, UserMinus } from "lucide-react"
 import Link from "next/link"
 import { useId, useState, useTransition } from "react"
 import { toast } from "sonner"
@@ -8,7 +8,6 @@ import { toast } from "sonner"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -19,6 +18,7 @@ import {
 } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
+import { cn } from "@/lib/utils"
 import {
   createShareLink,
   removeImageAccess,
@@ -58,23 +58,45 @@ export function SharingPanel({
   publicVisibility,
   links,
   people,
+  className,
 }: {
   fileId: number
   publicVisibility: boolean
   links: ShareLinkItem[]
   people: PersonItem[]
+  className?: string
 }) {
   return (
-    <section className="flex flex-col gap-4">
-      <h2 className="font-clash text-2xl font-bold uppercase">Sharing</h2>
-      <Card className="flex flex-col gap-6">
-        <p className="text-sm text-muted-foreground">
-          {publicVisibility
-            ? "This wall is public, so every member can already see it. People who join through a link keep access even if you make it private later."
-            : "This wall is private. Only you, admins and the people below can see it; it stays hidden from everyone else."}{" "}
-          Members who open a link while signed in keep access until you remove
-          them.
-        </p>
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button
+          variant="secondary"
+          className={cn("flex items-center", className)}
+        >
+          Share
+          <Share2 />
+          {people.length > 0 ? (
+            <Badge
+              variant="outline"
+              className="px-1.5 py-0 text-xs font-normal"
+            >
+              <span aria-hidden="true">{people.length}</span>
+              <span className="sr-only">, {people.length} with access</span>
+            </Badge>
+          ) : null}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="flex max-h-[90dvh] flex-col gap-6 overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Share this wall</DialogTitle>
+          <DialogDescription>
+            {publicVisibility
+              ? "This wall is public, so every member can already see it. People who join through a link keep access even if you make it private later."
+              : "This wall is private. Only you, admins and the people below can see it; it stays hidden from everyone else."}{" "}
+            Members who open a link while signed in keep access until you remove
+            them.
+          </DialogDescription>
+        </DialogHeader>
         <CreateLink fileId={fileId} />
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold">Links</h3>
@@ -112,8 +134,8 @@ export function SharingPanel({
             </ul>
           )}
         </div>
-      </Card>
-    </section>
+      </DialogContent>
+    </Dialog>
   )
 }
 
