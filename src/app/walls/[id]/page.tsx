@@ -76,6 +76,11 @@ export default async function Page({
               className="w-full md:w-fit"
             />
             <Nsfw id={image.id} nsfw={image.nsfw} className="w-full md:w-fit" />
+            <SharingSection
+              fileId={image.id}
+              publicVisibility={image.publicVisibility}
+              className="w-full md:w-fit"
+            />
             <RenameFile id={image.id} name={image.name} />
             <DeleteFile id={image.id} />
           </>
@@ -163,12 +168,6 @@ export default async function Page({
           </Link>
         </div>
       </div>
-      {isOwner || isAdmin ? (
-        <SharingSection
-          fileId={image.id}
-          publicVisibility={image.publicVisibility}
-        />
-      ) : null}
       <VariantsSection
         descendants={descendants}
         sessionUserId={session?.user.id}
