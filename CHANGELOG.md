@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.0](https://github.com/cranklabs/walls/compare/v1.14.0...v1.15.0) (2026-12-06)
+
+
+### Features
+
+* move sharing options into a Share dialog ([#75](https://github.com/cranklabs/walls/issues/75)) ([137e067](https://github.com/cranklabs/walls/commit/137e067faafc5005b357bec9ec32477815267dd5)), closes [#74](https://github.com/cranklabs/walls/issues/74)
+
 ## [1.14.0](https://github.com/cranklabs/walls/compare/v1.13.1...v1.14.0) (2026-11-29)
 
 
