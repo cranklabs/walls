@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.1](https://github.com/cranklabs/walls/compare/v1.15.0...v1.15.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **deps:** patch cross-spawn and minimatch vulnerabilities ([#78](https://github.com/cranklabs/walls/issues/78)) ([51e34d5](https://github.com/cranklabs/walls/commit/51e34d544a1af665ae96ccfd8c5be81312846740)), closes [#77](https://github.com/cranklabs/walls/issues/77)
+
 ## [1.15.0](https://github.com/cranklabs/walls/compare/v1.14.0...v1.15.0) (2026-12-06)
 
 
