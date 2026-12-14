@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.16.0](https://github.com/cranklabs/walls/compare/v1.15.1...v1.16.0) (2026-12-14)
+
+
+### Features
+
+* add new Walls favicon and app icon kit ([#81](https://github.com/cranklabs/walls/issues/81)) ([26a00e1](https://github.com/cranklabs/walls/commit/26a00e1a93227205a107751f6b2fd3dce0157bd1))
+* match Walls favicon to monochrome Clash Display UI ([#84](https://github.com/cranklabs/walls/issues/84)) ([d940d31](https://github.com/cranklabs/walls/commit/d940d310aabbd09b147d93b9ae20a243b325cb63))
+* switch Walls favicon to monochrome Masonry Wallpaper Grid mark ([#94](https://github.com/cranklabs/walls/issues/94)) ([5c2d382](https://github.com/cranklabs/walls/commit/5c2d3824e81fa0cd9f0ce3b8ebe573058e6b48cc))
+
 ## [1.15.1](https://github.com/cranklabs/walls/compare/v1.15.0...v1.15.1) (2026-12-10)
 
 
