@@ -6,10 +6,22 @@ import "./src/env"
 
 import type { NextConfig } from "next"
 
+import { getSecurityHeaders } from "./src/lib/security-headers"
+
 const config: NextConfig = {
   output: "standalone",
   cacheComponents: true,
   serverExternalPackages: ["@resvg/resvg-js", "sharp"],
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: getSecurityHeaders({
+          isDev: process.env.NODE_ENV === "development",
+        }),
+      },
+    ]
+  },
   images: {
     localPatterns: [
       // Uploaded avatars carry a `?v=` cache-busting version.
