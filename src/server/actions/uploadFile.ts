@@ -2,21 +2,20 @@
 
 import { fromByteArray } from "base64-js"
 import { revalidatePath } from "next/cache"
-import sharp from "sharp"
+
+import {
+  extractSanitizedBasename,
+  formatWallpaperFilename,
+} from "@/lib/filename"
 
 import { getSession } from "../auth"
 import { existsFileName, insertFile } from "../db/queries"
-
-function name(basename: string, count: number) {
-  return basename + (count > 1 ? `-${count.toString()}` : "") + ".jpeg"
-}
-
-async function getNormalSize(input: Buffer) {
-  const { width, height, orientation } = await sharp(input).metadata()
-  return (orientation ?? 0) >= 5
-    ? { width: height, height: width }
-    : { width, height }
-}
+import {
+  processWallpaperImage,
+  WALLPAPER_MAX_BYTES,
+  WallpaperImageError,
+  type ProcessedWallpaperImage,
+} from "../wallpaper-image"
 
 export async function uploadFile(file: File) {
   const session = await getSession()
@@ -25,37 +24,57 @@ export async function uploadFile(file: File) {
       status: "error" as const,
       message: "Not authenticated",
     }
-  console.log("Upload file", session.user.name, file.name)
-
-  const jpeg = await sharp(await file.arrayBuffer())
-    .toFormat("jpeg")
-    .toBuffer()
-
-  const { width, height } = await getNormalSize(jpeg)
-  if (!width || !height) {
+  if (session.user.blocked) {
     return {
       status: "error" as const,
-      message: "Invalid image",
+      message: "Account is blocked",
     }
   }
 
-  console.log("file name", file.name)
-  const basename = file.name.split(".").slice(0, -1).join(".")
-  console.log("basename", basename)
+  if (file.size === 0) {
+    return {
+      status: "error" as const,
+      message: "The file is empty.",
+    }
+  }
+  if (file.size > WALLPAPER_MAX_BYTES) {
+    return {
+      status: "error" as const,
+      message: `The image is too large (max ${Math.round(WALLPAPER_MAX_BYTES / 1024 / 1024)} MB).`,
+    }
+  }
+
+  let processed: ProcessedWallpaperImage
+  try {
+    processed = await processWallpaperImage(
+      new Uint8Array(await file.arrayBuffer()),
+    )
+  } catch (error) {
+    if (error instanceof WallpaperImageError) {
+      return {
+        status: "error" as const,
+        message: error.message,
+      }
+    }
+    throw error
+  }
+
+  const basename = extractSanitizedBasename(file.name)
   let count = 1
-  while (await existsFileName(name(basename, count))) {
+  while (await existsFileName(formatWallpaperFilename(basename, count))) {
     count++
   }
 
-  const base64 = fromByteArray(jpeg)
+  const resolvedName = formatWallpaperFilename(basename, count)
+  const base64 = fromByteArray(processed.buffer)
 
   await insertFile({
     userId: session.user.id,
-    name: name(basename, count),
-    base64: base64,
-    height,
-    width,
-    size: file.size,
+    name: resolvedName,
+    base64,
+    height: processed.height,
+    width: processed.width,
+    size: processed.size,
   })
 
   revalidatePath("/my-walls")

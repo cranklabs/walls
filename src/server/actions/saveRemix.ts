@@ -6,6 +6,12 @@ import { eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import sharp, { type OverlayOptions } from "sharp"
 
+import {
+  formatRemixFilename,
+  formatWallpaperFilename,
+  validateBasename,
+} from "@/lib/filename"
+
 import { getSession } from "../auth"
 import { db } from "../db"
 import { existsFileName, getImage, getImageMd, insertFile } from "../db/queries"
@@ -216,16 +222,17 @@ export async function saveRemix(input: {
       .where(eq(file.id, input.sourceId))
     resultFileId = input.sourceId
   } else {
-    const sourceBasename = sourceMd.name.includes(".")
-      ? sourceMd.name.split(".").slice(0, -1).join(".")
-      : sourceMd.name
-
     let resolvedName: string
     const provided = input.name?.trim()
     if (provided && provided.length > 0) {
-      const candidate = provided.endsWith(".jpeg")
-        ? provided
-        : `${provided}.jpeg`
+      const validation = validateBasename(provided)
+      if (!validation.ok) {
+        return {
+          status: "error",
+          message: validation.message,
+        }
+      }
+      const candidate = formatWallpaperFilename(validation.basename)
       if (await existsFileName(candidate)) {
         return {
           status: "error",
@@ -235,10 +242,10 @@ export async function saveRemix(input: {
       resolvedName = candidate
     } else {
       let n = 1
-      while (await existsFileName(`${sourceBasename}-remix-${n}.jpeg`)) {
+      while (await existsFileName(formatRemixFilename(sourceMd.name, n))) {
         n++
       }
-      resolvedName = `${sourceBasename}-remix-${n}.jpeg`
+      resolvedName = formatRemixFilename(sourceMd.name, n)
     }
 
     const inheritsFull = isOwner || isAdmin

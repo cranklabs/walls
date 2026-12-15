@@ -3,14 +3,12 @@
 import { eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 
+import { formatWallpaperFilename, validateBasename } from "@/lib/filename"
+
 import { getSession } from "../auth"
 import { db } from "../db"
 import { existsFileName, updateFile } from "../db/queries"
 import { file } from "../db/schema"
-
-function name(basename: string, count: number) {
-  return basename + (count > 1 ? `-${count.toString()}` : "") + ".jpeg"
-}
 
 export async function renameFile({
   id,
@@ -25,6 +23,20 @@ export async function renameFile({
       status: "error" as const,
       message: "Not authenticated",
     }
+  if (session.user.blocked) {
+    return {
+      status: "error" as const,
+      message: "Account is blocked",
+    }
+  }
+
+  const validation = validateBasename(basename)
+  if (!validation.ok) {
+    return {
+      status: "error" as const,
+      message: validation.message,
+    }
+  }
 
   const owners = await db
     .select({
@@ -42,13 +54,14 @@ export async function renameFile({
     }
   }
 
-  console.log("basename", basename)
   let count = 1
-  while (await existsFileName(name(basename, count))) {
+  while (
+    await existsFileName(formatWallpaperFilename(validation.basename, count))
+  ) {
     count++
   }
 
-  const newName = name(basename, count)
+  const newName = formatWallpaperFilename(validation.basename, count)
   await updateFile({
     id,
     name: newName,

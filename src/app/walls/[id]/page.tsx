@@ -7,6 +7,7 @@ import { Back } from "@/components/back"
 import { OptimizedImage } from "@/components/optimized-image"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { sanitizeDownloadFilename } from "@/lib/filename"
 import { getSession } from "@/server/auth"
 import { getHeartState } from "@/server/db/hearts"
 import { getDescendants, getImageMd, getParentName } from "@/server/db/queries"
@@ -112,14 +113,14 @@ export default async function Page({
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
         <div className="col-span-2 row-start-2 flex items-center justify-between gap-4 md:col-span-1 md:row-start-1 md:justify-normal">
           <a
-            href={`/uploads/${image.name}${shareQuery}`}
-            download
+            href={`/uploads/${encodeURIComponent(image.name)}${shareQuery}`}
+            download={sanitizeDownloadFilename(image.name)}
             className="w-full md:w-auto"
           >
             <Button className="w-full">Download</Button>
           </a>
           <a
-            href={`/uploads/${image.name}${shareQuery}`}
+            href={`/uploads/${encodeURIComponent(image.name)}${shareQuery}`}
             target="_blank"
             className="w-full md:w-auto"
           >

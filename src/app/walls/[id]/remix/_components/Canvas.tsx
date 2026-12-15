@@ -52,7 +52,7 @@ export function Canvas({
       onClick={() => onSelect(null)}
     >
       <img
-        src={`/uploads/${sourceName}`}
+        src={`/uploads/${encodeURIComponent(sourceName)}`}
         alt="Remix source"
         className="absolute inset-0 size-full object-cover"
         draggable={false}
