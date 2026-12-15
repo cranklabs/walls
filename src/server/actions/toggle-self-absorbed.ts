@@ -1,6 +1,5 @@
 "use server"
 
-import { eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 
 import { getSession } from "../auth"
@@ -16,19 +15,22 @@ export async function setSelfAbsorbedMode(
 
   const redirectToMyWall = selfAbsorbedMode ? true : false
 
-  const user_settings = await _getSettings(user.id)
-  if (user_settings.redirectToMyWall === redirectToMyWall)
+  const userSettings = await _getSettings(user.id)
+  if (userSettings.redirectToMyWall === redirectToMyWall)
     return { success: true, message: "No change" }
 
   await db
-    .update(settings)
-    .set({ redirectToMyWall })
-    .where(eq(settings.userId, user.id))
+    .insert(settings)
+    .values({ userId: user.id, redirectToMyWall })
+    .onConflictDoUpdate({
+      target: settings.userId,
+      set: { redirectToMyWall },
+    })
 
   revalidatePath("/settings")
 
   return {
     success: true,
-    message: `Turned ${selfAbsorbedMode ? "on" : "off"} self absorbed mode`,
+    message: `Turned ${redirectToMyWall ? "on" : "off"} self absorbed mode`,
   }
 }

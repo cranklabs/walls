@@ -180,11 +180,10 @@ export async function getParentName(parentId: number): Promise<string | null> {
 }
 
 export async function getImageMd(id: number) {
-  const _file_info = await db
+  const [row] = await db
     .select({
       id: file.id,
       name: file.name,
-      uploadedBy: file.uploadedBy,
       size: file.size,
       height: file.height,
       width: file.width,
@@ -193,64 +192,47 @@ export async function getImageMd(id: number) {
       parentId: file.parentId,
       remixConfig: file.remixConfig,
       viewCount: file.viewCount,
+      uploader: {
+        id: users.id,
+        name: users.name,
+        image: users.image,
+      },
     })
     .from(file)
+    .innerJoin(users, eq(file.uploadedBy, users.id))
     .where(eq(file.id, id))
     .limit(1)
 
-  if (!_file_info[0]) {
+  if (!row) {
     return null
   }
-  const file_id = _file_info[0].id
-  const file_name = _file_info[0].name
-  const file_size = _file_info[0].size
-  const file_height = _file_info[0].height
-  const file_width = _file_info[0].width
-  const file_nsfw = _file_info[0].nsfw
-  const file_publicVisibility = _file_info[0].publicVisibility
-  const file_parentId = _file_info[0].parentId
 
   // Validate remixConfig with Zod schema
-  let file_remixConfig: RemixConfig | null = null
-  if (
-    _file_info[0].remixConfig !== null &&
-    _file_info[0].remixConfig !== undefined
-  ) {
-    const parsed = RemixConfigSchema.safeParse(_file_info[0].remixConfig)
+  let remixConfig: RemixConfig | null = null
+  if (row.remixConfig !== null && row.remixConfig !== undefined) {
+    const parsed = RemixConfigSchema.safeParse(row.remixConfig)
     if (parsed.success) {
-      file_remixConfig = parsed.data
+      remixConfig = parsed.data
     } else {
       console.warn(
-        `[getImageMd] Invalid remixConfig for file ${file_id}:`,
+        `[getImageMd] Invalid remixConfig for file ${row.id}:`,
         parsed.error.issues[0]?.message,
       )
     }
   }
 
-  const uploader = (
-    await db
-      .select({
-        id: users.id,
-        name: users.name,
-        image: users.image,
-      })
-      .from(users)
-      .where(eq(users.id, _file_info[0].uploadedBy))
-      .limit(1)
-  )[0]!
-
   return {
-    id: file_id,
-    name: file_name,
-    size: file_size,
-    width: file_width,
-    height: file_height,
-    nsfw: file_nsfw,
-    uploader: uploader,
-    publicVisibility: file_publicVisibility,
-    parentId: file_parentId,
-    remixConfig: file_remixConfig,
-    viewCount: _file_info[0].viewCount,
+    id: row.id,
+    name: row.name,
+    size: row.size,
+    width: row.width,
+    height: row.height,
+    nsfw: row.nsfw,
+    uploader: row.uploader,
+    publicVisibility: row.publicVisibility,
+    parentId: row.parentId,
+    remixConfig,
+    viewCount: row.viewCount,
   }
 }
 
