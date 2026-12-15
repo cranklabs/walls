@@ -1,5 +1,5 @@
 import { toByteArray } from "base64-js"
-import { and, count, desc, eq, sql } from "drizzle-orm"
+import { and, count, eq, sql } from "drizzle-orm"
 import { cacheLife } from "next/cache"
 import sharp from "sharp"
 
@@ -11,6 +11,7 @@ import {
 
 import { db } from "."
 import { RemixConfigSchema, type RemixConfig } from "../remix/types"
+import { createPaginationQueries } from "./pagination-queries"
 import {
   accounts,
   appSettings,
@@ -21,17 +22,14 @@ import {
   users,
 } from "./schema"
 
-export async function getUploads(userId: string) {
-  return await db
-    .select({
-      id: file.id,
-      name: file.name,
-      nsfw: file.nsfw,
-    })
-    .from(file)
-    .where(eq(file.uploadedBy, userId))
-    .orderBy(desc(file.uploadedAt))
-}
+const paginationQueries = createPaginationQueries(db)
+
+export const getUploads = paginationQueries.getUploads
+export const getUploadCount = paginationQueries.getUploadCount
+export const getHomepageImages = paginationQueries.getHomepageImages
+export const getInviteList = paginationQueries.getInviteList
+export const getAllUsers = paginationQueries.getAllUsers
+export const getInviteRequests = paginationQueries.getInviteRequests
 
 export async function existsFileName(name: string) {
   const exists = await db
@@ -236,18 +234,6 @@ export async function getImageMd(id: number) {
   }
 }
 
-export async function getHomepageImages() {
-  return await db
-    .select({
-      id: file.id,
-      name: file.name,
-      nsfw: file.nsfw,
-    })
-    .from(file)
-    .where(eq(file.publicVisibility, true))
-    .orderBy(desc(file.uploadedAt))
-}
-
 export async function updateFile({ id, name }: { id: number; name: string }) {
   await db
     .update(file)
@@ -287,20 +273,6 @@ export async function isGuestViewingAllowed(): Promise<boolean> {
 
 // ── Invite List ─────────────────────────────────────────────────────
 
-export async function getInviteList() {
-  return await db
-    .select({
-      id: invite.id,
-      email: invite.email,
-      invitedBy: invite.invitedBy,
-      invitedAt: invite.invitedAt,
-      inviterName: users.name,
-    })
-    .from(invite)
-    .leftJoin(users, eq(invite.invitedBy, users.id))
-    .orderBy(desc(invite.invitedAt))
-}
-
 export async function isEmailInvited(email: string): Promise<boolean> {
   const row = await db
     .select({ id: invite.id })
@@ -338,38 +310,6 @@ export async function hasPasswordCredential(userId: string) {
 
 // ── User Management ─────────────────────────────────────────────────
 
-export async function getAllUsers() {
-  const userRows = await db
-    .select({
-      id: users.id,
-      name: users.name,
-      email: users.email,
-      image: users.image,
-      joinedAt: users.joinedAt,
-      isAdmin: users.isAdmin,
-      blocked: users.blocked,
-      lastSeen: users.lastSeen,
-    })
-    .from(users)
-    .orderBy(desc(users.joinedAt))
-
-  // Get file counts per user
-  const fileCounts = await db
-    .select({
-      uploadedBy: file.uploadedBy,
-      count: count(),
-    })
-    .from(file)
-    .groupBy(file.uploadedBy)
-
-  const countMap = new Map(fileCounts.map((fc) => [fc.uploadedBy, fc.count]))
-
-  return userRows.map((u) => ({
-    ...u,
-    wallCount: countMap.get(u.id) ?? 0,
-  }))
-}
-
 export async function isUserBlocked(email: string): Promise<boolean> {
   const row = await db
     .select({ blocked: users.blocked })
@@ -400,17 +340,6 @@ export async function updateLastSeen(userId: string) {
 }
 
 // ── Invite Requests ─────────────────────────────────────────────────
-
-export async function getInviteRequests() {
-  return await db
-    .select({
-      id: inviteRequest.id,
-      email: inviteRequest.email,
-      requestedAt: inviteRequest.requestedAt,
-    })
-    .from(inviteRequest)
-    .orderBy(desc(inviteRequest.requestedAt))
-}
 
 export async function hasExistingRequest(email: string): Promise<boolean> {
   const row = await db

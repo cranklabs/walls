@@ -45,11 +45,11 @@ export default async function Page({
   const isOwner = session?.user.id === user.id
   // Private walls are only listed (and counted) for their owner and admins.
   const includePrivate = isOwner || Boolean(session?.user.isAdmin)
-  const [walls, stats] = await Promise.all([
-    getProfileWalls(user.id, { includePrivate }),
+  const [wallsPage, stats] = await Promise.all([
+    getProfileWalls(user.id, { includePrivate, maxNsfw: 0 }),
     getProfileStats(user.id, { includePrivate }),
   ])
-  const privateCount = walls.filter((w) => !w.publicVisibility).length
+  const privateCount = stats.privateWalls
 
   const displayName = user.name?.trim() ? user.name : "Unnamed member"
   const joined = user.joinedAt ?? user.createdAt
@@ -180,14 +180,16 @@ export default async function Page({
             </p>
           ) : null}
         </div>
-        {walls.length > 0 ? (
+        {stats.walls > 0 ? (
           <Wall
-            images={walls.map((w) => ({
+            initialImages={wallsPage.items.map((w) => ({
               id: w.id,
               name: w.name,
               nsfw: w.nsfw,
               isPrivate: !w.publicVisibility,
             }))}
+            initialNextCursor={wallsPage.nextCursor}
+            source={{ kind: "profile", userId: user.id }}
           />
         ) : (
           <div className="flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed px-6 py-14 text-center">

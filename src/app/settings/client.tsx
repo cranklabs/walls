@@ -1,8 +1,9 @@
 "use client"
 
+import { Loader2 } from "lucide-react"
 import moment from "moment"
 import dynamic from "next/dynamic"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -11,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
+import type { CountedCursorPage } from "@/lib/pagination"
 import { addInvite } from "@/server/actions/admin/add-invite"
 import { approveRequest } from "@/server/actions/admin/approve-request"
 import { denyRequest } from "@/server/actions/admin/deny-request"
@@ -19,6 +21,12 @@ import { toggleGuestViewing } from "@/server/actions/admin/toggle-guest-viewing"
 import { toggleInviteOnly } from "@/server/actions/admin/toggle-invite-only"
 import { toggleUserAdmin } from "@/server/actions/admin/toggle-user-admin"
 import { toggleUserBlocked } from "@/server/actions/admin/toggle-user-blocked"
+import {
+  loadAdminInviteRequestsPageAction,
+  loadAdminInvitesPageAction,
+  loadAdminUsersPageAction,
+  type LoadAdminPageResult,
+} from "@/server/actions/load-admin-pages"
 import { setSelfAbsorbedMode } from "@/server/actions/toggle-self-absorbed"
 import type {
   getAllUsers,
@@ -41,6 +49,128 @@ type AdminData = {
   inviteRequests: Awaited<ReturnType<typeof getInviteRequests>>
   inviteOnly: boolean
   guestViewing: boolean
+}
+
+function useAdminPagination<TItem extends { id: string | number }, TCursor>(
+  initialPage: CountedCursorPage<TItem, TCursor>,
+  loadPage: (input: {
+    cursor: TCursor
+  }) => Promise<LoadAdminPageResult<TItem, TCursor>>,
+) {
+  const [items, setItems] = useState<TItem[]>(initialPage.items)
+  const [nextCursor, setNextCursor] = useState<TCursor | null>(
+    initialPage.nextCursor,
+  )
+  const [totalCount, setTotalCount] = useState<number>(initialPage.totalCount)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [syncedPage, setSyncedPage] = useState(initialPage)
+
+  const requestIdRef = useRef(0)
+
+  if (syncedPage !== initialPage) {
+    setSyncedPage(initialPage)
+    setItems(initialPage.items)
+    setNextCursor(initialPage.nextCursor)
+    setTotalCount(initialPage.totalCount)
+    setLoadingMore(false)
+    setError(null)
+  }
+
+  useEffect(() => {
+    requestIdRef.current += 1
+  }, [initialPage])
+
+  async function loadMore() {
+    if (!nextCursor || loadingMore) return
+
+    const requestId = ++requestIdRef.current
+    setLoadingMore(true)
+    setError(null)
+
+    try {
+      const res = await loadPage({ cursor: nextCursor })
+      if (requestId !== requestIdRef.current) return
+
+      if (res.ok) {
+        setItems((prev) => {
+          const seen = new Set(prev.map((item) => item.id))
+          const uniqueNext = res.items.filter((item) => !seen.has(item.id))
+          return [...prev, ...uniqueNext]
+        })
+        setNextCursor(res.nextCursor)
+        setTotalCount(res.totalCount)
+        setError(null)
+      } else {
+        setError(res.error)
+      }
+    } catch {
+      if (requestId !== requestIdRef.current) return
+      setError("Failed to load more entries. Please try again.")
+    } finally {
+      if (requestId === requestIdRef.current) {
+        setLoadingMore(false)
+      }
+    }
+  }
+
+  return {
+    items,
+    nextCursor,
+    totalCount,
+    loadingMore,
+    error,
+    loadMore,
+  }
+}
+
+function PaginationFooter({
+  shownCount,
+  totalCount,
+  hasMore,
+  loadingMore,
+  error,
+  onLoadMore,
+}: {
+  shownCount: number
+  totalCount: number
+  hasMore: boolean
+  loadingMore: boolean
+  error: string | null
+  onLoadMore: () => void
+}) {
+  if (!hasMore && !error) return null
+
+  return (
+    <div className="mt-3 flex flex-col items-center justify-between gap-2 border-t border-neutral-200 pt-3 dark:border-neutral-800 sm:flex-row">
+      <div className="text-xs text-neutral-400">
+        {error ? (
+          <span role="alert">{error}</span>
+        ) : (
+          `Showing ${shownCount} of ${totalCount}`
+        )}
+      </div>
+      {hasMore ? (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={loadingMore}
+          onClick={onLoadMore}
+        >
+          {loadingMore ? (
+            <>
+              <Loader2 className="animate-spin" aria-hidden />
+              Loading...
+            </>
+          ) : error ? (
+            "Retry"
+          ) : (
+            "Load more"
+          )}
+        </Button>
+      ) : null}
+    </div>
+  )
 }
 
 export function Settings({
@@ -160,14 +290,6 @@ function AdminSettings({
       <InviteSection invites={adminData.invites} />
 
       {/* Access Requests */}
-      <div className="mt-8 text-lg font-semibold text-neutral-500">
-        Access Requests
-        {adminData.inviteRequests.length > 0 && (
-          <Badge variant="destructive" className="ml-2">
-            {adminData.inviteRequests.length}
-          </Badge>
-        )}
-      </div>
       <AccessRequests requests={adminData.inviteRequests} />
 
       {/* User Management */}
@@ -180,6 +302,8 @@ function AdminSettings({
 function InviteSection({ invites }: { invites: AdminData["invites"] }) {
   const [email, setEmail] = useState("")
   const [loading, setLoading] = useState(false)
+  const { items, nextCursor, totalCount, loadingMore, error, loadMore } =
+    useAdminPagination(invites, loadAdminInvitesPageAction)
 
   const handleInvite = async () => {
     if (!email.trim()) return
@@ -213,10 +337,10 @@ function InviteSection({ invites }: { invites: AdminData["invites"] }) {
           </Button>
         </div>
       </Card>
-      {invites.length > 0 && (
+      {items.length > 0 && (
         <Card className="mt-2">
           <div className="flex flex-col divide-y divide-neutral-200 dark:divide-neutral-800">
-            {invites.map((inv) => (
+            {items.map((inv) => (
               <div
                 key={inv.id}
                 className="flex items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
@@ -227,7 +351,7 @@ function InviteSection({ invites }: { invites: AdminData["invites"] }) {
                   </div>
                   <div className="text-xs text-neutral-400">
                     Invited by {inv.inviterName ?? "Unknown"} on{" "}
-                    {inv.invitedAt.toLocaleDateString()}
+                    {new Date(inv.invitedAt).toLocaleDateString()}
                   </div>
                 </div>
                 <Button
@@ -248,9 +372,19 @@ function InviteSection({ invites }: { invites: AdminData["invites"] }) {
               </div>
             ))}
           </div>
+          <PaginationFooter
+            shownCount={items.length}
+            totalCount={totalCount}
+            hasMore={nextCursor !== null}
+            loadingMore={loadingMore}
+            error={error}
+            onLoadMore={() => {
+              void loadMore()
+            }}
+          />
         </Card>
       )}
-      {invites.length === 0 && (
+      {items.length === 0 && (
         <Card className="mt-2">
           <div className="text-center text-sm text-neutral-400">
             No pending invites
@@ -266,64 +400,87 @@ function AccessRequests({
 }: {
   requests: AdminData["inviteRequests"]
 }) {
-  if (requests.length === 0) {
-    return (
-      <Card className="mt-2">
-        <div className="text-center text-sm text-neutral-400">
-          No pending access requests
-        </div>
-      </Card>
-    )
-  }
+  const { items, nextCursor, totalCount, loadingMore, error, loadMore } =
+    useAdminPagination(requests, loadAdminInviteRequestsPageAction)
 
   return (
-    <Card className="mt-2">
-      <div className="flex flex-col divide-y divide-neutral-200 dark:divide-neutral-800">
-        {requests.map((req) => (
-          <div
-            key={req.id}
-            className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <div className="flex min-w-0 flex-col">
-              <div className="break-all text-sm font-medium">{req.email}</div>
-              <div className="text-xs text-neutral-400">
-                Requested {moment(req.requestedAt).fromNow()}
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <Button
-                size="sm"
-                onClick={async () => {
-                  const resp = await approveRequest(req.id)
-                  if (resp.success) {
-                    toast.success(resp.message)
-                  } else {
-                    toast.error(resp.message)
-                  }
-                }}
-              >
-                Approve
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-red-500 hover:text-red-600"
-                onClick={async () => {
-                  const resp = await denyRequest(req.id)
-                  if (resp.success) {
-                    toast.success(resp.message)
-                  } else {
-                    toast.error(resp.message)
-                  }
-                }}
-              >
-                Deny
-              </Button>
-            </div>
-          </div>
-        ))}
+    <>
+      <div className="mt-8 text-lg font-semibold text-neutral-500">
+        Access Requests
+        {totalCount > 0 && (
+          <Badge variant="destructive" className="ml-2">
+            {totalCount}
+          </Badge>
+        )}
       </div>
-    </Card>
+      {items.length === 0 ? (
+        <Card className="mt-2">
+          <div className="text-center text-sm text-neutral-400">
+            No pending access requests
+          </div>
+        </Card>
+      ) : (
+        <Card className="mt-2">
+          <div className="flex flex-col divide-y divide-neutral-200 dark:divide-neutral-800">
+            {items.map((req) => (
+              <div
+                key={req.id}
+                className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex min-w-0 flex-col">
+                  <div className="break-all text-sm font-medium">
+                    {req.email}
+                  </div>
+                  <div className="text-xs text-neutral-400">
+                    Requested {moment(req.requestedAt).fromNow()}
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button
+                    size="sm"
+                    onClick={async () => {
+                      const resp = await approveRequest(req.id)
+                      if (resp.success) {
+                        toast.success(resp.message)
+                      } else {
+                        toast.error(resp.message)
+                      }
+                    }}
+                  >
+                    Approve
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-red-500 hover:text-red-600"
+                    onClick={async () => {
+                      const resp = await denyRequest(req.id)
+                      if (resp.success) {
+                        toast.success(resp.message)
+                      } else {
+                        toast.error(resp.message)
+                      }
+                    }}
+                  >
+                    Deny
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <PaginationFooter
+            shownCount={items.length}
+            totalCount={totalCount}
+            hasMore={nextCursor !== null}
+            loadingMore={loadingMore}
+            error={error}
+            onLoadMore={() => {
+              void loadMore()
+            }}
+          />
+        </Card>
+      )}
+    </>
   )
 }
 
@@ -334,10 +491,13 @@ function UserManagement({
   users: AdminData["users"]
   currentUserId: string
 }) {
+  const { items, nextCursor, totalCount, loadingMore, error, loadMore } =
+    useAdminPagination(users, loadAdminUsersPageAction)
+
   return (
     <Card className="mb-8 mt-2">
       <div className="flex flex-col divide-y divide-neutral-200 dark:divide-neutral-800">
-        {users.map((user) => {
+        {items.map((user) => {
           const isSelf = user.id === currentUserId
           return (
             <div
@@ -369,8 +529,11 @@ function UserManagement({
                   <div className="text-xs text-neutral-400">
                     <span className="break-all">{user.email}</span> ·{" "}
                     {user.wallCount} {user.wallCount === 1 ? "wall" : "walls"} ·
-                    Joined {user.joinedAt?.toLocaleDateString() ?? "unknown"} ·
-                    Last seen{" "}
+                    Joined{" "}
+                    {user.joinedAt
+                      ? new Date(user.joinedAt).toLocaleDateString()
+                      : "unknown"}{" "}
+                    · Last seen{" "}
                     {user.lastSeen ? moment(user.lastSeen).fromNow() : "never"}
                   </div>
                 </div>
@@ -411,6 +574,16 @@ function UserManagement({
           )
         })}
       </div>
+      <PaginationFooter
+        shownCount={items.length}
+        totalCount={totalCount}
+        hasMore={nextCursor !== null}
+        loadingMore={loadingMore}
+        error={error}
+        onLoadMore={() => {
+          void loadMore()
+        }}
+      />
     </Card>
   )
 }

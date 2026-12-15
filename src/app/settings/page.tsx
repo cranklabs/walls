@@ -22,9 +22,9 @@ export default async function Page() {
     hasPasswordCredential(user.id),
   ])
 
-  // Fetch admin data if the user is an admin
+  // Fetch admin data if the user is an active admin
   let adminData = null
-  if (user.isAdmin) {
+  if (user.isAdmin && !user.blocked) {
     const [users, invites, inviteRequests, inviteOnly, guestViewing] =
       await Promise.all([
         getAllUsers(),
