@@ -1,28 +1,44 @@
 "use server"
 
-import { randomUUID } from "crypto"
+import { randomUUID } from "node:crypto"
 
+import { getSession } from "../auth"
+import {
+  DEFAULT_MAX_BYTES,
+  DEFAULT_MAX_REDIRECTS,
+  DEFAULT_TIMEOUT_MS,
+  fetchSafeUrl,
+  UrlFetchError,
+} from "../url-fetch"
 import { uploadFile } from "./uploadFile"
 
 export async function uploadFileUsingUrl(url: string) {
-  const filename = url.split("/").pop() ?? `file-${randomUUID()}`
+  const session = await getSession()
+  if (!session || session.user.blocked) {
+    return {
+      status: "error" as const,
+      message: "Unauthorized",
+    }
+  }
+
   try {
-    const fetchResp = await fetch(url)
-    if (!fetchResp.ok) {
-      throw new Error("Failed to fetch file from URL")
-    }
+    const fetched = await fetchSafeUrl(url, {
+      maxBytes: DEFAULT_MAX_BYTES,
+      timeoutMs: DEFAULT_TIMEOUT_MS,
+      maxRedirects: DEFAULT_MAX_REDIRECTS,
+    })
 
-    const blob = await fetchResp.blob()
-    if (blob.size > 100 * 1024 * 1024) {
-      throw new Error("File exceeds size limit (100MB)")
-    }
+    const pathSegment = fetched.finalUrl.pathname
+      .split("/")
+      .filter(Boolean)
+      .pop()
+    const filename = pathSegment ?? `file-${randomUUID()}`
 
-    const file = new File([blob], filename, { type: blob.type })
-    if (file.size > 100 * 1024 * 1024) {
-      throw new Error("File exceeds size limit (100MB)")
-    }
+    const file = new File([new Uint8Array(fetched.buffer)], filename, {
+      type: fetched.contentType,
+    })
     const resp = await uploadFile(file)
-    if (resp.status == "success") {
+    if (resp.status === "success") {
       return {
         status: "success" as const,
         message: `Uploaded ${file.name}`,
@@ -30,12 +46,13 @@ export async function uploadFileUsingUrl(url: string) {
     }
     return resp
   } catch (err) {
-    if (err instanceof Error) {
+    if (err instanceof UrlFetchError) {
       return {
         status: "error" as const,
         message: err.message,
       }
     }
+    console.error("Failed to upload file from URL", err)
   }
   return {
     status: "error" as const,
