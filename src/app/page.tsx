@@ -12,13 +12,17 @@ export default async function Page({
 }) {
   await ensureGuestAccessOrAuth()
 
-  const images = await getHomepageImages()
-  const redirectToMyWall = await _getRedirectToMyWallCurrentUser()
-  const noRedirect = (await searchParams).redirect === "false"
+  const [redirectToMyWall, resolvedSearchParams] = await Promise.all([
+    _getRedirectToMyWallCurrentUser(),
+    searchParams,
+  ])
+  const noRedirect = resolvedSearchParams.redirect === "false"
 
   if (redirectToMyWall && !noRedirect) {
     redirect("/my-walls")
   }
+
+  const page = await getHomepageImages({ maxNsfw: 0 })
 
   return (
     <div className="flex flex-col gap-8">
@@ -27,7 +31,11 @@ export default async function Page({
         <h2 className="font-clash text-xl">Backgrounds for your screens</h2>
       </div>
       <div className="mx-auto w-full px-4 md:w-4/5 md:px-0">
-        <Wall images={images} />
+        <Wall
+          initialImages={page.items}
+          initialNextCursor={page.nextCursor}
+          source={{ kind: "homepage" }}
+        />
       </div>
     </div>
   )

@@ -1,7 +1,10 @@
-import { and, count, desc, eq, sql, type SQL } from "drizzle-orm"
+import { eq } from "drizzle-orm"
 
 import { db } from "."
-import { file, heart, userAvatar, users } from "./schema"
+import { createPaginationQueries } from "./pagination-queries"
+import { userAvatar, users } from "./schema"
+
+const paginationQueries = createPaginationQueries(db)
 
 export async function getProfileUser(userId: string) {
   const [user] = await db
@@ -18,58 +21,14 @@ export async function getProfileUser(userId: string) {
   return user ?? null
 }
 
-function wallsOf(userId: string, includePrivate: boolean): SQL {
-  return includePrivate
-    ? eq(file.uploadedBy, userId)
-    : and(eq(file.uploadedBy, userId), eq(file.publicVisibility, true))!
-}
-
 /**
  * Walls shown on a profile. Private walls are only included when the viewer
  * is the owner or an admin; use `getUploads` for the owner's own collection.
  */
-export async function getProfileWalls(
-  userId: string,
-  { includePrivate }: { includePrivate: boolean },
-) {
-  return await db
-    .select({
-      id: file.id,
-      name: file.name,
-      nsfw: file.nsfw,
-      publicVisibility: file.publicVisibility,
-    })
-    .from(file)
-    .where(wallsOf(userId, includePrivate))
-    .orderBy(desc(file.uploadedAt))
-}
+export const getProfileWalls = paginationQueries.getProfileWalls
 
-/** Wall, heart and view totals over the same walls `getProfileWalls` shows. */
-export async function getProfileStats(
-  userId: string,
-  { includePrivate }: { includePrivate: boolean },
-) {
-  const where = wallsOf(userId, includePrivate)
-  const [[walls], [hearts]] = await Promise.all([
-    db
-      .select({
-        count: count(),
-        views: sql<string>`coalesce(sum(${file.viewCount}), 0)`,
-      })
-      .from(file)
-      .where(where),
-    db
-      .select({ count: count() })
-      .from(heart)
-      .innerJoin(file, eq(heart.fileId, file.id))
-      .where(where),
-  ])
-  return {
-    walls: Number(walls?.count ?? 0),
-    views: Number(walls?.views ?? 0),
-    hearts: Number(hearts?.count ?? 0),
-  }
-}
+/** Wall, heart, view, and private-wall totals over the same walls `getProfileWalls` shows. */
+export const getProfileStats = paginationQueries.getProfileStats
 
 export async function getUserAvatar(userId: string) {
   const [avatar] = await db
