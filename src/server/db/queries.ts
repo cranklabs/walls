@@ -3,6 +3,12 @@ import { and, count, desc, eq, sql } from "drizzle-orm"
 import { cacheLife } from "next/cache"
 import sharp from "sharp"
 
+import {
+  assertValidImageResizeParams,
+  IMAGE_RESIZE_OPTIONS,
+  type AllowedImageFormat,
+} from "@/lib/image-resize"
+
 import { db } from "."
 import { RemixConfigSchema, type RemixConfig } from "../remix/types"
 import {
@@ -99,17 +105,19 @@ export async function getOptimizedImage(
   name: string,
   width: number,
   quality: number,
-  format: "webp" | "jpeg" | "avif",
+  format: AllowedImageFormat,
 ) {
   "use cache"
   cacheLife("max")
+
+  const validated = assertValidImageResizeParams(width, quality, format)
 
   const image = await getImage(name)
   if (!image) return null
 
   const optimized = await sharp(Buffer.from(image))
-    .resize(width)
-    .toFormat(format, { quality })
+    .resize(validated.width, undefined, IMAGE_RESIZE_OPTIONS)
+    .toFormat(validated.format, { quality: validated.quality })
     .toBuffer()
 
   return new Uint8Array(optimized)
