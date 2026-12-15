@@ -58,6 +58,10 @@ jobs:
           set -euo pipefail
           while IFS=$'\t' read -r pr_number branch; do
             [ -n "$pr_number" ] && [ -n "$branch" ] || continue
+            if [[ ! "$pr_number" =~ ^[0-9]+$ ]]; then
+              echo "::warning::Skipping auto-approval: invalid PR number '$pr_number'"
+              continue
+            fi
 
             pr_json=$(gh api "repos/$GH_REPO/pulls/$pr_number")
             if ! jq -e --arg repo "$GH_REPO" --arg branch "$branch" '
@@ -65,6 +69,9 @@ jobs:
               and .user.login == "github-actions[bot]"
               and .head.repo.full_name == $repo
               and .head.ref == $branch
+              and (.head.ref | startswith("release-please--"))
+              and .base.repo.full_name == $repo
+              and .base.ref == "main"
             ' <<< "$pr_json" > /dev/null; then
               echo "::warning::Skipping auto-approval for PR #$pr_number: unexpected PR state or origin"
               continue
@@ -80,13 +87,19 @@ jobs:
 
             handled=false
             for _ in $(seq 1 24); do
-              runs_json=$(gh api -X GET "repos/$GH_REPO/actions/runs" \
+              runs_json=$(gh api -X GET "repos/$GH_REPO/actions/workflows/ci.yml/runs" \
                 -f "branch=$branch" \
                 -f event=pull_request \
                 -f "head_sha=$head_sha" \
                 -F per_page=100)
               run_count=$(jq --argjson pr "$pr_number" '
-                [.workflow_runs[] | select(any(.pull_requests[]?; .number == $pr))] | length
+                [
+                  .workflow_runs[]
+                  | select(
+                      .path == ".github/workflows/ci.yml"
+                      and any(.pull_requests[]?; .number == $pr)
+                    )
+                ] | length
               ' <<< "$runs_json")
               if [ "$run_count" -eq 0 ]; then
                 sleep 5
@@ -104,7 +117,8 @@ jobs:
               pending_ids=$(jq -r --argjson pr "$pr_number" '
                 .workflow_runs[]
                 | select(
-                    .conclusion == "action_required"
+                    .path == ".github/workflows/ci.yml"
+                    and .conclusion == "action_required"
                     and .triggering_actor.login == "github-actions[bot]"
                     and any(.pull_requests[]?; .number == $pr)
                   )
@@ -122,7 +136,7 @@ jobs:
               fi
 
               # Clean up older stale action_required runs on superseded commits of this release PR.
-              stale_runs_json=$(gh api -X GET "repos/$GH_REPO/actions/runs" \
+              stale_runs_json=$(gh api -X GET "repos/$GH_REPO/actions/workflows/ci.yml/runs" \
                 -f "branch=$branch" \
                 -f event=pull_request \
                 -f status=action_required \
@@ -130,7 +144,9 @@ jobs:
               stale_ids=$(jq -r --arg sha "$head_sha" --argjson pr "$pr_number" '
                 .workflow_runs[]
                 | select(
-                    .head_sha != $sha
+                    .path == ".github/workflows/ci.yml"
+                    and .conclusion == "action_required"
+                    and .head_sha != $sha
                     and .triggering_actor.login == "github-actions[bot]"
                     and any(.pull_requests[]?; .number == $pr)
                   )
