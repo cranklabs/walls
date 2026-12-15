@@ -6,11 +6,12 @@ import { isGuestViewingAllowed } from "./db/queries"
 import { file, imageAccess, shareLink } from "./db/schema"
 import {
   decideImageAccess,
+  resolveImageAccess,
   type ImageAccessDecision,
   type ImageAccessSubject,
 } from "./image-access-policy"
 
-export { decideImageAccess }
+export { decideImageAccess, resolveImageAccess }
 export type { ImageAccessDecision }
 
 export async function findShareLink(token: string) {
@@ -48,14 +49,16 @@ export async function checkImageAccess(
     ? { id: session.user.id, isAdmin: Boolean(session.user.isAdmin) }
     : null
 
-  const link = shareToken ? await findShareLink(shareToken) : null
-  const matchingLink = link?.fileId === image.id ? link : null
-
-  return decideImageAccess(viewer, image, {
-    guestViewingAllowed: await isGuestViewingAllowed(),
-    hasGrant: viewer ? await hasImageGrant(image.id, viewer.id) : false,
-    shareLink: matchingLink,
-  })
+  return resolveImageAccess(
+    viewer,
+    image,
+    {
+      isGuestViewingAllowed,
+      hasImageGrant,
+      findShareLink,
+    },
+    { shareToken },
+  )
 }
 
 export async function checkImageAccessByName(
