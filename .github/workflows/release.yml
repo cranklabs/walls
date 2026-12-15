@@ -44,9 +44,11 @@ jobs:
           target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-      # PRs created or updated with GITHUB_TOKEN do not trigger pull_request
-      # workflows, but workflow_dispatch does, so run CI on the release PR.
-      - name: Dispatch CI for the release PR
+      # PRs created or updated with GITHUB_TOKEN now trigger pull_request
+      # workflows in an approval-required (action_required) state. Approve the
+      # CI run for the release PR automatically once verified, instead of
+      # dispatching a duplicate workflow_dispatch run that leaves the PR gated.
+      - name: Approve CI for the release PR
         if: steps.release.outputs.prs_created == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -54,9 +56,102 @@ jobs:
           RELEASE_PRS: ${{ steps.release.outputs.prs }}
         run: |
           set -euo pipefail
-          jq -r '.[].headBranchName' <<< "$RELEASE_PRS" | while read -r branch; do
-            gh workflow run ci.yml --ref "$branch"
-          done
+          while IFS=$'\t' read -r pr_number branch; do
+            [ -n "$pr_number" ] && [ -n "$branch" ] || continue
+
+            pr_json=$(gh api "repos/$GH_REPO/pulls/$pr_number")
+            if ! jq -e --arg repo "$GH_REPO" --arg branch "$branch" '
+              .state == "open"
+              and .user.login == "github-actions[bot]"
+              and .head.repo.full_name == $repo
+              and .head.ref == $branch
+            ' <<< "$pr_json" > /dev/null; then
+              echo "::warning::Skipping auto-approval for PR #$pr_number: unexpected PR state or origin"
+              continue
+            fi
+
+            head_sha=$(jq -r '.head.sha' <<< "$pr_json")
+            pr_files=$(gh api --paginate "repos/$GH_REPO/pulls/$pr_number/files" --jq '.[].filename')
+            file_count=$(printf '%s\n' "$pr_files" | sed '/^$/d' | wc -l)
+            if [ "$file_count" -eq 0 ] || [ "$file_count" -ge 3000 ] || grep -Eq '^\.github/workflows/' <<< "$pr_files"; then
+              echo "::warning::Skipping auto-approval for PR #$pr_number: unexpected or workflow file changes"
+              continue
+            fi
+
+            handled=false
+            for _ in $(seq 1 24); do
+              runs_json=$(gh api -X GET "repos/$GH_REPO/actions/runs" \
+                -f "branch=$branch" \
+                -f event=pull_request \
+                -f "head_sha=$head_sha" \
+                -F per_page=100)
+              run_count=$(jq --argjson pr "$pr_number" '
+                [.workflow_runs[] | select(any(.pull_requests[]?; .number == $pr))] | length
+              ' <<< "$runs_json")
+              if [ "$run_count" -eq 0 ]; then
+                sleep 5
+                continue
+              fi
+
+              # Re-verify PR head SHA immediately before approving to prevent races.
+              current_sha=$(gh api "repos/$GH_REPO/pulls/$pr_number" --jq '.head.sha')
+              if [ "$current_sha" != "$head_sha" ]; then
+                echo "::warning::PR #$pr_number head moved from $head_sha to $current_sha; skipping auto-approval"
+                handled=true
+                break
+              fi
+
+              pending_ids=$(jq -r --argjson pr "$pr_number" '
+                .workflow_runs[]
+                | select(
+                    .conclusion == "action_required"
+                    and .triggering_actor.login == "github-actions[bot]"
+                    and any(.pull_requests[]?; .number == $pr)
+                  )
+                | .id
+              ' <<< "$runs_json")
+
+              if [ -n "$pending_ids" ]; then
+                while IFS= read -r run_id; do
+                  [ -n "$run_id" ] || continue
+                  gh api -X POST "repos/$GH_REPO/actions/runs/$run_id/approve"
+                  echo "Approved pull_request workflow run $run_id for PR #$pr_number ($head_sha)"
+                done <<< "$pending_ids"
+              else
+                echo "CI pull_request run(s) for PR #$pr_number ($head_sha) already approved or running"
+              fi
+
+              # Clean up older stale action_required runs on superseded commits of this release PR.
+              stale_runs_json=$(gh api -X GET "repos/$GH_REPO/actions/runs" \
+                -f "branch=$branch" \
+                -f event=pull_request \
+                -f status=action_required \
+                -F per_page=100 || echo '{"workflow_runs":[]}')
+              stale_ids=$(jq -r --arg sha "$head_sha" --argjson pr "$pr_number" '
+                .workflow_runs[]
+                | select(
+                    .head_sha != $sha
+                    and .triggering_actor.login == "github-actions[bot]"
+                    and any(.pull_requests[]?; .number == $pr)
+                  )
+                | .id
+              ' <<< "$stale_runs_json")
+              if [ -n "$stale_ids" ]; then
+                while IFS= read -r stale_id; do
+                  [ -n "$stale_id" ] || continue
+                  gh api -X DELETE "repos/$GH_REPO/actions/runs/$stale_id" || true
+                done <<< "$stale_ids"
+              fi
+
+              handled=true
+              break
+            done
+
+            if [ "$handled" != true ]; then
+              echo "::warning::No pull_request CI run appeared for PR #$pr_number ($head_sha); falling back to workflow_dispatch"
+              gh workflow run ci.yml --ref "$branch"
+            fi
+          done < <(jq -r '.[] | "\(.number)\t\(.headBranchName)"' <<< "$RELEASE_PRS")
 
   prepare:
     name: Resolve release
