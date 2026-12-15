@@ -328,6 +328,40 @@ test("compatible auth migrations preserve data and prevent duplicate identities"
         assert.equal(links.rows[0].count, 0)
       },
     )
+    await t.test(
+      "walls_file defines composite hot-query indexes with DESC ordering",
+      async () => {
+        const indexes = await client.query(
+          `select indexname, indexdef
+           from pg_indexes
+           where schemaname = 'public'
+             and tablename = 'walls_file'
+             and indexname in (
+               'file_parent_id_idx',
+               'file_public_visibility_uploaded_at_id_idx',
+               'file_uploaded_by_uploaded_at_id_idx'
+             )
+           order by indexname`,
+        )
+        assert.deepEqual(indexes.rows, [
+          {
+            indexname: "file_parent_id_idx",
+            indexdef:
+              "CREATE INDEX file_parent_id_idx ON public.walls_file USING btree (parent_id)",
+          },
+          {
+            indexname: "file_public_visibility_uploaded_at_id_idx",
+            indexdef:
+              "CREATE INDEX file_public_visibility_uploaded_at_id_idx ON public.walls_file USING btree (public_visibility, uploaded_at DESC, id DESC)",
+          },
+          {
+            indexname: "file_uploaded_by_uploaded_at_id_idx",
+            indexdef:
+              "CREATE INDEX file_uploaded_by_uploaded_at_id_idx ON public.walls_file USING btree (uploaded_by, uploaded_at DESC, id DESC)",
+          },
+        ])
+      },
+    )
   } finally {
     await client.end()
     await rm(temporary, { recursive: true })
