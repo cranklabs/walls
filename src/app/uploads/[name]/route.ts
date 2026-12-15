@@ -62,6 +62,7 @@ export async function GET(
         "Content-Type": IMAGE_CONTENT_TYPES[format],
         "Content-Length": buffer.byteLength.toString(),
         "Cache-Control": cacheControl,
+        "X-Content-Type-Options": "nosniff",
       },
     })
   }
@@ -78,6 +79,7 @@ export async function GET(
       "Content-Type": "image/jpeg",
       "Content-Length": buffer.byteLength.toString(),
       "Cache-Control": cacheControl,
+      "X-Content-Type-Options": "nosniff",
     },
   })
 }

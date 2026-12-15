@@ -17,25 +17,31 @@ RUN npm run build
 FROM node:22-alpine AS migrate
 
 WORKDIR /app
+RUN chown node:node /app
 
-COPY package.json package-lock.json ./
+USER node
+
+COPY --chown=node:node package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 
-COPY drizzle/ ./drizzle/
-COPY drizzle.config.ts ./
-COPY tsconfig.json ./
-COPY src/server/db/schema.ts ./src/server/db/schema.ts
+COPY --chown=node:node drizzle/ ./drizzle/
+COPY --chown=node:node drizzle.config.ts ./
+COPY --chown=node:node tsconfig.json ./
+COPY --chown=node:node src/server/db/schema.ts ./src/server/db/schema.ts
 
 ENTRYPOINT [ "./node_modules/.bin/drizzle-kit", "migrate" ]
 
 FROM node:22-alpine AS app
 
-COPY --from=build /src/.next/standalone /app
-COPY --from=build /src/.next/static /app/.next/static
-COPY --from=build /src/public /app/public
-COPY --from=build /src/fonts /app/fonts
-
-EXPOSE 3000
 WORKDIR /app
+RUN mkdir -p /app/.next/cache && chown -R node:node /app
+
+COPY --from=build --chown=node:node /src/.next/standalone /app
+COPY --from=build --chown=node:node /src/.next/static /app/.next/static
+COPY --from=build --chown=node:node /src/public /app/public
+COPY --from=build --chown=node:node /src/fonts /app/fonts
+
+USER node
+EXPOSE 3000
 ENV HOSTNAME=0.0.0.0
 ENTRYPOINT [ "node", "server.js" ]
