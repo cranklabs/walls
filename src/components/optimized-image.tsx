@@ -23,7 +23,7 @@ export function OptimizedImage({
   const share = shareToken ? `&share=${encodeURIComponent(shareToken)}` : ""
   return (
     <Image
-      src={`/uploads/${name}?w=${width}&q=${quality}&f=${format}${share}`}
+      src={`/uploads/${encodeURIComponent(name)}?w=${width}&q=${quality}&f=${format}${share}`}
       alt={alt ?? name}
       width={width}
       height={height}

@@ -6,6 +6,7 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { formatRemixFilename } from "@/lib/filename"
 import type { RemixConfig, TextBlock } from "@/server/remix/types"
 
 import { Canvas } from "./Canvas"
@@ -22,11 +23,6 @@ type RemixEditorProps = {
   sessionUserId: string
   isOwner: boolean
   isAdmin: boolean
-}
-
-function sourceBasename(sourceName: string): string {
-  if (!sourceName.includes(".")) return sourceName
-  return sourceName.split(".").slice(0, -1).join(".")
 }
 
 function createTextBlock(): TextBlock {
@@ -89,7 +85,7 @@ export function RemixEditor({
   const router = useRouter()
   const [blocks, setBlocks] = useState<TextBlock[]>(initialConfig?.blocks ?? [])
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null)
-  const [name, setName] = useState(`${sourceBasename(sourceName)}-remix-1.jpeg`)
+  const [name, setName] = useState(() => formatRemixFilename(sourceName, 1))
 
   const selectedBlock = useMemo(
     () => blocks.find((block) => block.id === selectedBlockId) ?? null,
