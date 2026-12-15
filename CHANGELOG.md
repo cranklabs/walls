@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.16.1](https://github.com/cranklabs/walls/compare/v1.16.0...v1.16.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **security:** block SSRF and bound streaming fetch in uploadFileUsingUrl ([#99](https://github.com/cranklabs/walls/issues/99)) ([145d363](https://github.com/cranklabs/walls/commit/145d363cd5f07ac85665d245dda70eee12fa1332))
+* **security:** prevent email enumeration and rate-limit invite requests ([#95](https://github.com/cranklabs/walls/issues/95)) ([c798999](https://github.com/cranklabs/walls/commit/c7989999c5c31a9ea3ca444f034808e66d63bf51))
+* **security:** restrict image resize parameters and prevent enlargement DoS ([#96](https://github.com/cranklabs/walls/issues/96)) ([10a4f27](https://github.com/cranklabs/walls/commit/10a4f2717e0cc61b8ad1ab712eaca8704928441d))
+* **security:** run containers as non-root and add HTTP security headers ([#100](https://github.com/cranklabs/walls/issues/100)) ([f335bfb](https://github.com/cranklabs/walls/commit/f335bfb05ad255ce529c08aac9ad88923c038c4f))
+* **security:** sanitize wallpaper filenames, validate uploads, and strip image metadata ([#98](https://github.com/cranklabs/walls/issues/98)) ([37e3b42](https://github.com/cranklabs/walls/commit/37e3b42f5cdc20f3ed19a808423ec7df80a9b513))
+
+
+### Performance Improvements
+
+* **db:** add composite indexes on walls_file hot query columns ([#102](https://github.com/cranklabs/walls/issues/102)) ([18c940d](https://github.com/cranklabs/walls/commit/18c940d93e84d14c4b120c3f050528cfcd8f00f7))
+* **db:** eliminate redundant hot-path queries and settings race condition ([#103](https://github.com/cranklabs/walls/issues/103)) ([4d56196](https://github.com/cranklabs/walls/commit/4d561961eb5c9856ee5034860d5797954cc900cf))
+* **pagination:** add cursor pagination for galleries, profiles, and admin tables ([#104](https://github.com/cranklabs/walls/issues/104)) ([915b552](https://github.com/cranklabs/walls/commit/915b55277e162008afca1acba88683345f9d3a2d))
+
 ## [1.16.0](https://github.com/cranklabs/walls/compare/v1.15.1...v1.16.0) (2026-12-14)
 
 
