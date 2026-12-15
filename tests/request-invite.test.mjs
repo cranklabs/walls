@@ -132,32 +132,69 @@ function setupActionFixture({
 
 // ── IP Header Extraction ────────────────────────────────────────────
 
-test("extractClientIp uses the first valid entry in x-forwarded-for", () => {
+test("extractClientIp uses the rightmost valid entry in x-forwarded-for", () => {
+  assert.equal(
+    extractClientIp(new Headers({ "x-forwarded-for": "203.0.113.10" })),
+    "203.0.113.10",
+  )
+  // Spoofed leftmost entries must not override the proxy-appended rightmost IP
   assert.equal(
     extractClientIp(
-      new Headers({ "x-forwarded-for": "203.0.113.10, 10.0.0.1" }),
+      new Headers({ "x-forwarded-for": "1.1.1.1, 2.2.2.2, 203.0.113.10" }),
     ),
     "203.0.113.10",
   )
   assert.equal(
     extractClientIp(
       new Headers({
-        "x-forwarded-for": " , garbage, 2001:DB8::1 , 10.0.0.1",
+        "x-forwarded-for": "10.0.0.1, 2001:DB8::1 , garbage, ",
       }),
     ),
     "2001:db8::1",
   )
   assert.equal(
     extractClientIp(
-      new Headers({ "x-forwarded-for": "203.0.113.25:44321, 10.0.0.1" }),
+      new Headers({ "x-forwarded-for": "10.0.0.1, 203.0.113.25:44321" }),
     ),
     "203.0.113.25",
   )
   assert.equal(
     extractClientIp(
-      new Headers({ "x-forwarded-for": "[2001:db8::2]:8080, 10.0.0.1" }),
+      new Headers({ "x-forwarded-for": "10.0.0.1, [2001:db8::2]:8080" }),
     ),
     "2001:db8::2",
+  )
+})
+
+test("extractClientIp resists long spoofed x-forwarded-for prefixes", () => {
+  const longSpoofedPrefix = "192.0.2.1, ".repeat(300)
+  assert.ok(longSpoofedPrefix.length > 2000)
+  assert.equal(
+    extractClientIp(
+      new Headers({
+        "x-forwarded-for": `${longSpoofedPrefix}203.0.113.77`,
+      }),
+    ),
+    "203.0.113.77",
+  )
+
+  const longGarbagePrefix = "x".repeat(2500)
+  assert.equal(
+    extractClientIp(
+      new Headers({
+        "x-forwarded-for": `${longGarbagePrefix}, 203.0.113.88`,
+      }),
+    ),
+    "203.0.113.88",
+  )
+
+  // A truncated IP fragment at the tail boundary must not be mistaken for a valid IP
+  const invalidSuffix = `,${"invalid,".repeat(126)}invalid`
+  const cutBoundaryHeader = `199.1.2.3${invalidSuffix}`
+  assert.equal(cutBoundaryHeader.length, 1025)
+  assert.equal(
+    extractClientIp(new Headers({ "x-forwarded-for": cutBoundaryHeader })),
+    "unknown",
   )
 })
 
@@ -230,33 +267,85 @@ test("createRateLimiter enforces per-key limits and resets after window expires"
   })
 })
 
-test("createRateLimiter evicts expired entries and bounds Map size under rotating-IP floods", () => {
+test("createRateLimiter fails closed at capacity without evicting active keys and recovers after expiry", () => {
   let now = 10_000
   const limiter = createRateLimiter({
-    maxRequests: 5,
+    maxRequests: 2,
     windowMs: 1_000,
     maxEntries: 3,
     now: () => now,
   })
 
-  limiter.check("192.0.2.1")
+  // Exhaust 192.0.2.1 (earliest resetAt = 11_000)
+  assert.equal(limiter.check("192.0.2.1").allowed, true)
+  assert.equal(limiter.check("192.0.2.1").allowed, true)
+  assert.equal(limiter.check("192.0.2.1").allowed, false)
+
+  // Fill remaining two slots (192.0.2.2 resetAt = 11_100, 192.0.2.3 resetAt = 11_200)
   now += 100
-  limiter.check("192.0.2.2")
+  assert.equal(limiter.check("192.0.2.2").allowed, true)
   now += 100
-  limiter.check("192.0.2.3")
+  assert.equal(limiter.check("192.0.2.3").allowed, true)
   assert.equal(limiter.size(), 3)
 
-  // Rotating flood beyond maxEntries must keep Map bounded at maxEntries
+  // Rotating-IP overflow must fail closed without mutating the Map or evicting active keys
   for (let i = 4; i <= 25; i++) {
     now += 10
-    limiter.check(`192.0.2.${i}`)
-    assert.ok(limiter.size() <= 3, `expected size <= 3, got ${limiter.size()}`)
+    const overflow = limiter.check(`192.0.2.${i}`)
+    assert.deepEqual(overflow, {
+      allowed: false,
+      remaining: 0,
+      resetAt: 11_000,
+    })
+    assert.equal(limiter.size(), 3)
   }
+
+  // Active exhausted key 192.0.2.1 was NOT evicted and remains rate-limited
+  assert.deepEqual(limiter.check("192.0.2.1"), {
+    allowed: false,
+    remaining: 0,
+    resetAt: 11_000,
+  })
+  // Existing non-exhausted key 192.0.2.2 can still use its remaining quota
+  assert.deepEqual(limiter.check("192.0.2.2"), {
+    allowed: true,
+    remaining: 0,
+    resetAt: 11_100,
+  })
   assert.equal(limiter.size(), 3)
 
-  // Expired entries are pruned once time advances past their window
-  now += 2_000
-  limiter.check("192.0.2.99")
+  // Once the earliest window expires, capacity recovers for new keys
+  now = 11_000
+  assert.deepEqual(limiter.check("192.0.2.99"), {
+    allowed: true,
+    remaining: 1,
+    resetAt: 12_000,
+  })
+  assert.equal(limiter.size(), 3)
+
+  // Once all prior windows expire, expired entries are pruned from the front
+  now = 12_500
+  assert.equal(limiter.check("192.0.2.100").allowed, true)
+  assert.equal(limiter.size(), 1)
+})
+
+test("createRateLimiter handles backwards clock steps cleanly", () => {
+  let now = 20_000
+  const limiter = createRateLimiter({
+    maxRequests: 1,
+    windowMs: 1_000,
+    maxEntries: 2,
+    now: () => now,
+  })
+
+  assert.equal(limiter.check("192.0.2.1").allowed, true)
+  now = 21_500
+  assert.equal(limiter.check("192.0.2.2").allowed, true)
+  assert.equal(limiter.size(), 1)
+
+  // Step clock backwards; active entry remains active until its resetAt
+  now = 21_000
+  assert.equal(limiter.check("192.0.2.2").allowed, false)
   assert.equal(limiter.size(), 1)
 })
 
@@ -412,7 +501,8 @@ test("requestInvite enforces per-IP rate limiting without leaking account state"
 
   for (let i = 0; i < 5; i++) {
     setupActionFixture({
-      headersInit: { "x-forwarded-for": `${floodIp}, 10.0.0.1` },
+      // Rotating spoofed leftmost IP must not bypass the rightmost proxy IP limit
+      headersInit: { "x-forwarded-for": `10.0.0.${i + 1}, ${floodIp}` },
       existingUsers: ["member@example.com"],
     })
     const res = await requestInvite(
@@ -421,9 +511,9 @@ test("requestInvite enforces per-IP rate limiting without leaking account state"
     assert.equal(res.success, true)
   }
 
-  // 6th request from the same IP is blocked before hitting DB queries
+  // 6th request from the same proxy IP is blocked even with a new spoofed leftmost IP
   const blockedCalls = setupActionFixture({
-    headersInit: { "x-forwarded-for": `${floodIp}, 10.0.0.2` },
+    headersInit: { "x-forwarded-for": `10.0.0.99, ${floodIp}` },
     existingUsers: ["member@example.com"],
   })
   const blocked = await requestInvite("member@example.com")

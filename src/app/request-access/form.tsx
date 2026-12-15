@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useState } from "react"
+import { useState, type ComponentProps } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -13,7 +13,7 @@ export function RequestAccessForm({ initialEmail }: { initialEmail: string }) {
   const [confirmation, setConfirmation] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const handleSubmit = async () => {
+  const submitRequest = async () => {
     if (!email.trim()) return
     setLoading(true)
     setError(null)
@@ -29,6 +29,13 @@ export function RequestAccessForm({ initialEmail }: { initialEmail: string }) {
     } finally {
       setLoading(false)
     }
+  }
+
+  const handleSubmit: NonNullable<ComponentProps<"form">["onSubmit"]> = (
+    event,
+  ) => {
+    event.preventDefault()
+    void submitRequest()
   }
 
   if (confirmation) {
@@ -47,33 +54,39 @@ export function RequestAccessForm({ initialEmail }: { initialEmail: string }) {
   }
 
   return (
-    <div className="flex w-72 flex-col gap-3">
+    <form className="flex w-72 flex-col gap-3" onSubmit={handleSubmit}>
       <Input
         type="email"
         maxLength={254}
         placeholder="you@example.com"
+        aria-label="Email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") void handleSubmit()
-        }}
         disabled={loading}
         className="h-11"
         autoFocus={!initialEmail}
       />
       <Button
-        onClick={handleSubmit}
+        type="submit"
         disabled={loading || !email.trim()}
         className="h-11"
       >
         {loading ? "Submitting..." : "Request access"}
       </Button>
-      {error && <p className="text-center text-sm text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="text-center text-sm text-destructive">
+          {error}
+        </p>
+      )}
       <Link href="/signin">
-        <Button variant="link" className="w-full text-muted-foreground">
+        <Button
+          type="button"
+          variant="link"
+          className="w-full text-muted-foreground"
+        >
           Back to sign in
         </Button>
       </Link>
-    </div>
+    </form>
   )
 }

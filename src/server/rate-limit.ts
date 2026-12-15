@@ -25,7 +25,6 @@ export type RateLimiter = {
 
 const DEFAULT_MAX_ENTRIES = 10_000
 const MAX_FORWARDED_HEADER_LENGTH = 1024
-const MAX_FORWARDED_ENTRIES = 16
 const MAX_IP_HEADER_ENTRY_LENGTH = 100
 const BRACKETED_IPV6_RE = /^\[([^\]]+)\](?::\d{1,5})?$/
 const IPV4_WITH_PORT_RE = /^(\d{1,3}(?:\.\d{1,3}){3}):\d{1,5}$/
@@ -55,17 +54,27 @@ function normalizeIpCandidate(raw: string): string | null {
 
 /**
  * Extracts the client IP address from reverse-proxy headers.
- * Uses the first valid entry in `x-forwarded-for`, falling back to
- * `x-real-ip` and finally `"unknown"`.
+ * Uses the rightmost valid entry in `x-forwarded-for` (which appending proxies
+ * such as nginx, ALB, and Traefik add from the actual peer address, preventing
+ * clients from spoofing the leftmost entry), falling back to `x-real-ip` and
+ * finally `"unknown"`.
  */
 export function extractClientIp(headerStore: Pick<Headers, "get">): string {
   const forwardedFor = headerStore.get("x-forwarded-for")
   if (forwardedFor) {
-    const entries = forwardedFor
-      .slice(0, MAX_FORWARDED_HEADER_LENGTH)
-      .split(",", MAX_FORWARDED_ENTRIES)
-    for (const part of entries) {
-      const candidate = normalizeIpCandidate(part)
+    const truncated = forwardedFor.length > MAX_FORWARDED_HEADER_LENGTH
+    const tail = truncated
+      ? forwardedFor.slice(-MAX_FORWARDED_HEADER_LENGTH)
+      : forwardedFor
+    const cutMidEntry =
+      truncated &&
+      forwardedFor[forwardedFor.length - MAX_FORWARDED_HEADER_LENGTH - 1] !==
+        ","
+    const entries = tail.split(",")
+    const minIndex = cutMidEntry ? 1 : 0
+
+    for (let i = entries.length - 1; i >= minIndex; i -= 1) {
+      const candidate = normalizeIpCandidate(entries[i] ?? "")
       if (candidate) {
         return candidate
       }
@@ -85,8 +94,10 @@ export function extractClientIp(headerStore: Pick<Headers, "get">): string {
 
 /**
  * Creates a bounded in-memory fixed-window rate limiter keyed by client IP.
- * Expired entries are pruned opportunistically, and the underlying Map is
- * capped at `maxEntries` so rotating-IP floods cannot exhaust server memory.
+ * Expired entries are pruned opportunistically from the front of the Map, and
+ * when the Map reaches `maxEntries` new keys fail closed without evicting
+ * active rate-limited entries so rotating-IP floods cannot exhaust memory or
+ * bypass active limits.
  */
 export function createRateLimiter({
   maxRequests,
@@ -105,6 +116,7 @@ export function createRateLimiter({
   }
 
   const store = new Map<string, { count: number; resetAt: number }>()
+  let lastSeenTime = -Infinity
 
   function pruneExpiredFromFront(currentTime: number) {
     for (const [entryKey, entry] of store) {
@@ -116,26 +128,23 @@ export function createRateLimiter({
     }
   }
 
-  function evictForCapacity(currentTime: number) {
-    // Sweep all expired entries first (handles non-monotonic clocks safely).
+  function sweepExpired(currentTime: number) {
     for (const [entryKey, entry] of store) {
       if (entry.resetAt <= currentTime) {
         store.delete(entryKey)
       }
-    }
-
-    // If still at capacity, evict the oldest entries first.
-    while (store.size >= maxEntries) {
-      const oldestKey = store.keys().next().value
-      if (oldestKey === undefined) break
-      store.delete(oldestKey)
     }
   }
 
   return {
     check(key: string): RateLimitResult {
       const currentTime = now()
-      pruneExpiredFromFront(currentTime)
+      if (currentTime < lastSeenTime) {
+        sweepExpired(currentTime)
+      } else {
+        pruneExpiredFromFront(currentTime)
+      }
+      lastSeenTime = currentTime
 
       const existing = store.get(key)
       if (existing && existing.resetAt > currentTime) {
@@ -160,8 +169,14 @@ export function createRateLimiter({
         store.delete(key)
       }
 
+      // Fail closed at capacity without evicting active unexpired entries.
       if (store.size >= maxEntries) {
-        evictForCapacity(currentTime)
+        const earliest = store.values().next().value
+        return {
+          allowed: false,
+          remaining: 0,
+          resetAt: earliest ? earliest.resetAt : currentTime + windowMs,
+        }
       }
 
       const resetAt = currentTime + windowMs
@@ -180,6 +195,7 @@ export function createRateLimiter({
 
     reset() {
       store.clear()
+      lastSeenTime = -Infinity
     },
   }
 }
