@@ -1,6 +1,8 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { headers } from "next/headers"
+import { z } from "zod"
 
 import {
   createInviteRequest,
@@ -8,43 +10,91 @@ import {
   isEmailInvited,
   isExistingUser,
 } from "@/server/db/queries"
+import { createRateLimiter, extractClientIp } from "@/server/rate-limit"
+
+const INVITE_REQUEST_MAX_PER_WINDOW = 5
+const INVITE_REQUEST_WINDOW_MS = 15 * 60 * 1000
+
+const inviteRequestLimiter = createRateLimiter({
+  maxRequests: INVITE_REQUEST_MAX_PER_WINDOW,
+  windowMs: INVITE_REQUEST_WINDOW_MS,
+})
+
+const inviteEmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254)
+  .pipe(z.email())
+
+const UNIFORM_SUCCESS_MESSAGE =
+  "If this email is eligible, your access request has been submitted for administrator review."
+const INVALID_EMAIL_MESSAGE = "Please enter a valid email address."
+const RATE_LIMIT_MESSAGE = "Too many requests. Please try again later."
+
+function uniformSuccessResponse() {
+  return {
+    success: true,
+    message: UNIFORM_SUCCESS_MESSAGE,
+  }
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  let current: unknown = error
+  const seen = new Set<unknown>()
+
+  while (current && typeof current === "object" && !seen.has(current)) {
+    seen.add(current)
+    const record = current as { code?: unknown; cause?: unknown }
+    if (record.code === "23505") {
+      return true
+    }
+    current = record.cause
+  }
+
+  return false
+}
 
 export async function requestInvite(email: string): Promise<{
   success: boolean
   message: string
 }> {
-  const trimmedEmail = email.trim().toLowerCase()
-  if (!trimmedEmail?.includes("@")) {
-    return { success: false, message: "Invalid email address" }
+  const clientIp = extractClientIp(await headers())
+  const rateLimit = inviteRequestLimiter.check(clientIp)
+  if (!rateLimit.allowed) {
+    return { success: false, message: RATE_LIMIT_MESSAGE }
   }
 
-  // Check if already has an account
-  const exists = await isExistingUser(trimmedEmail)
-  if (exists) {
-    return { success: false, message: "This email already has an account" }
+  const parsed = inviteEmailSchema.safeParse(email)
+  if (!parsed.success) {
+    return { success: false, message: INVALID_EMAIL_MESSAGE }
+  }
+  const normalizedEmail = parsed.data
+
+  // Return the same generic success response regardless of account, invite, or
+  // prior request state so callers cannot enumerate email addresses.
+  if (await isExistingUser(normalizedEmail)) {
+    return uniformSuccessResponse()
   }
 
-  // Check if already invited
-  const invited = await isEmailInvited(trimmedEmail)
-  if (invited) {
-    return { success: false, message: "This email has already been invited" }
+  if (await isEmailInvited(normalizedEmail)) {
+    return uniformSuccessResponse()
   }
 
-  // Check if already requested
-  const requested = await hasExistingRequest(trimmedEmail)
-  if (requested) {
-    return {
-      success: false,
-      message: "A request for this email has already been submitted",
+  if (await hasExistingRequest(normalizedEmail)) {
+    return uniformSuccessResponse()
+  }
+
+  try {
+    await createInviteRequest(normalizedEmail)
+  } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      return uniformSuccessResponse()
     }
+    throw error
   }
-
-  await createInviteRequest(trimmedEmail)
 
   revalidatePath("/settings")
 
-  return {
-    success: true,
-    message: "Your access request has been submitted",
-  }
+  return uniformSuccessResponse()
 }
