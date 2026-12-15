@@ -2,7 +2,6 @@ import { redirect } from "next/navigation"
 
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { getSession } from "@/server/auth"
-import { hasExistingRequest } from "@/server/db/queries"
 
 import { RequestAccessForm } from "./form"
 
@@ -14,10 +13,8 @@ export default async function Page({
   const session = await getSession()
   if (session) redirect("/")
 
-  const email = ((await searchParams).email as string | undefined) ?? ""
-
-  const alreadyRequested =
-    email.trim() !== "" && (await hasExistingRequest(email))
+  const rawEmail = (await searchParams).email
+  const email = typeof rawEmail === "string" ? rawEmail : ""
 
   return (
     <div className="flex grow items-center justify-center">
@@ -35,10 +32,7 @@ export default async function Page({
             This instance is invite-only. Submit a request and an administrator
             will review it.
           </p>
-          <RequestAccessForm
-            initialEmail={email}
-            alreadyRequested={alreadyRequested}
-          />
+          <RequestAccessForm initialEmail={email} />
         </CardContent>
       </Card>
     </div>
