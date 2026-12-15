@@ -241,30 +241,38 @@ export function Wall({
         </button>
       </div>
 
-      <div
-        className={cn(
-          "columns-3xs gap-4 transition-opacity",
-          isSwitchingFilter && "opacity-60",
-        )}
-      >
-        {filteredImages.map((image) => (
-          <Link
-            key={image.id}
-            href={`/walls/${image.id}`}
-            className={
-              image.isPrivate ? "relative block break-inside-avoid" : ""
-            }
-          >
-            <OptimizedImage
-              name={image.name}
-              width={400}
-              height={400}
-              className="mb-4 w-full rounded-lg transition-transform hover:scale-105"
-            />
-            {image.isPrivate ? <PrivateBadge /> : null}
-          </Link>
-        ))}
-      </div>
+      {filteredImages.length === 0 && !isSwitchingFilter && !errorState ? (
+        <p className="py-12 text-center text-sm text-muted-foreground">
+          {nsfwFilter !== "all"
+            ? "No wallpapers match the current filter."
+            : "No wallpapers to display."}
+        </p>
+      ) : (
+        <div
+          className={cn(
+            "columns-3xs gap-4 transition-opacity",
+            isSwitchingFilter && "opacity-60",
+          )}
+        >
+          {filteredImages.map((image) => (
+            <Link
+              key={image.id}
+              href={`/walls/${image.id}`}
+              className={
+                image.isPrivate ? "relative block break-inside-avoid" : ""
+              }
+            >
+              <OptimizedImage
+                name={image.name}
+                width={400}
+                height={400}
+                className="mb-4 w-full rounded-lg transition-transform hover:scale-105"
+              />
+              {image.isPrivate ? <PrivateBadge /> : null}
+            </Link>
+          ))}
+        </div>
+      )}
 
       {errorState ? (
         <div
@@ -278,7 +286,7 @@ export function Wall({
         </div>
       ) : null}
 
-      {nextCursor !== null && errorState?.mode !== "filter" ? (
+      {nextCursor !== null && errorState === null ? (
         <div className="mb-8 mt-2 flex justify-center">
           <Button
             variant="outline"

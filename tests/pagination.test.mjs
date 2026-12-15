@@ -262,11 +262,11 @@ test("cursor parsers accept valid cursors and reject malformed inputs", () => {
   )
   assert.deepEqual(
     parseWallCursor({
-      uploadedAt: "2026-06-01T12:00:00+05:30",
+      uploadedAt: "2026-06-01T12:00:00Z",
       id: 1,
       extra: "ignored",
     }),
-    { uploadedAt: "2026-06-01T12:00:00+05:30", id: 1 },
+    { uploadedAt: "2026-06-01T12:00:00Z", id: 1 },
   )
   for (const bad of [
     null,
@@ -277,6 +277,10 @@ test("cursor parsers accept valid cursors and reject malformed inputs", () => {
     { uploadedAt: "2026-02-31T12:00:00Z", id: 1 },
     { uploadedAt: "2026-13-01T12:00:00Z", id: 1 },
     { uploadedAt: "2026-06-01 12:00:00", id: 1 },
+    { uploadedAt: "2026-06-01T12:00:00+05:30", id: 1 },
+    { uploadedAt: "2026-06-01T12:00:00+16:00", id: 1 },
+    { uploadedAt: "2026-06-01T12:00:00+20:00", id: 1 },
+    { uploadedAt: "2026-06-01T12:00:00-16:00", id: 1 },
     { uploadedAt: "2026-06-01T12:00:00Z", id: 0 },
     { uploadedAt: "2026-06-01T12:00:00Z", id: -5 },
     { uploadedAt: "2026-06-01T12:00:00Z", id: 1.5 },
@@ -284,6 +288,29 @@ test("cursor parsers accept valid cursors and reject malformed inputs", () => {
     { uploadedAt: "2026-06-01T12:00:00Z", id: "42" },
   ]) {
     assert.equal(parseWallCursor(bad), null, JSON.stringify(bad))
+  }
+
+  for (const offsetTs of [
+    "2026-06-01T12:00:00+05:30",
+    "2026-06-01T12:00:00+16:00",
+    "2026-06-01T12:00:00+20:00",
+    "2026-06-01T12:00:00-16:00",
+  ]) {
+    assert.equal(
+      parseAdminUserCursor({ sortAt: offsetTs, id: "user_1" }),
+      null,
+      offsetTs,
+    )
+    assert.equal(
+      parseAdminInviteRequestCursor({ requestedAt: offsetTs, id: 1 }),
+      null,
+      offsetTs,
+    )
+    assert.equal(
+      parseAdminInviteCursor({ invitedAt: offsetTs, id: 1 }),
+      null,
+      offsetTs,
+    )
   }
 
   assert.deepEqual(
