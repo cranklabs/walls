@@ -78,6 +78,13 @@
       "when": 1795921704055,
       "tag": "0010_sharing_hearts_views_avatars",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797346157799,
+      "tag": "0011_walls_file_hot_query_indexes",
+      "breakpoints": true
     }
   ]
 }

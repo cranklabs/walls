@@ -188,6 +188,18 @@ export const file = createTable(
   },
   (t) => [
     index("file_parent_id_idx").on(t.parentId),
+    // Pair .desc() with .nullsFirst() to match PostgreSQL's default DESC ordering
+    // (Drizzle defaults .desc() to NULLS LAST, which prevents sort-free index scans).
+    index("file_public_visibility_uploaded_at_id_idx").on(
+      t.publicVisibility,
+      t.uploadedAt.desc().nullsFirst(),
+      t.id.desc().nullsFirst(),
+    ),
+    index("file_uploaded_by_uploaded_at_id_idx").on(
+      t.uploadedBy,
+      t.uploadedAt.desc().nullsFirst(),
+      t.id.desc().nullsFirst(),
+    ),
     // Keep the name from migration0007 so new auth migrations do not rename it.
     foreignKey({
       name: "walls_file_parent_id_fkey",

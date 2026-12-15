@@ -1,0 +1,2 @@
+CREATE INDEX "file_public_visibility_uploaded_at_id_idx" ON "walls_file" USING btree ("public_visibility","uploaded_at" DESC NULLS FIRST,"id" DESC NULLS FIRST);--> statement-breakpoint
+CREATE INDEX "file_uploaded_by_uploaded_at_id_idx" ON "walls_file" USING btree ("uploaded_by","uploaded_at" DESC NULLS FIRST,"id" DESC NULLS FIRST);
