@@ -14,15 +14,12 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { stripJpegExtension } from "@/lib/filename"
 import { renameFile } from "@/server/actions/renameFile"
-
-function basename(name: string) {
-  return name.split(".").slice(0, -1).join(".")
-}
 
 export function RenameFile({ id, name }: { id: number; name: string }) {
   const [open, setOpen] = useState(false)
-  const [newName, setNewName] = useState(basename(name))
+  const [newName, setNewName] = useState(() => stripJpegExtension(name))
 
   const [disabled, setDisabled] = useState(false)
   async function handleDelete() {

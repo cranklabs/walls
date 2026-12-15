@@ -10,6 +10,7 @@ import {
   MAX_BASENAME_LENGTH,
   sanitizeBasename,
   sanitizeDownloadFilename,
+  stripJpegExtension,
   validateBasename,
 } from "../src/lib/filename.ts"
 
@@ -137,6 +138,28 @@ test("formatWallpaperFilename and formatRemixFilename stay within 200-char basen
     formatRemixFilename("../bad?name#1.jpeg", 1),
     "bad-name-1-remix-1.jpeg",
   )
+
+  // Legacy names with spaces/punctuation and 193-200 char names always produce
+  // remix defaults accepted by validateBasename.
+  const legacyRemix = formatRemixFilename("My Photo (1).jpeg", 1)
+  assert.equal(legacyRemix, "My-Photo-1-remix-1.jpeg")
+  assert.equal(validateBasename(legacyRemix).ok, true)
+
+  for (const len of [193, 195, 199, 200]) {
+    const longRemix = formatRemixFilename(`${"a".repeat(len)}.jpeg`, 1)
+    assert.ok(longRemix.endsWith("-remix-1.jpeg"))
+    assert.ok(
+      stripJpegExtension(longRemix).length <= MAX_BASENAME_LENGTH,
+      `len=${len}`,
+    )
+    assert.equal(validateBasename(longRemix).ok, true, `len=${len}`)
+  }
+})
+
+test("stripJpegExtension strips only trailing .jpeg while preserving interior dots", () => {
+  assert.equal(stripJpegExtension("my.wall.jpeg"), "my.wall")
+  assert.equal(stripJpegExtension("my.wall.JPEG"), "my.wall")
+  assert.equal(stripJpegExtension("my.wall"), "my.wall")
 })
 
 test("sanitizeDownloadFilename preserves safe names and cleans legacy unsafe names", () => {
