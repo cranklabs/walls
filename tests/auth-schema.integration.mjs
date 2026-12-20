@@ -362,6 +362,32 @@ test("compatible auth migrations preserve data and prevent duplicate identities"
         ])
       },
     )
+    await t.test(
+      "walls_settings includes default_public_visibility defaulting to false",
+      async () => {
+        await client.query(
+          "insert into walls_settings(user_id,redirect_to_my_wall) values ('original-owner',true)",
+        )
+        const initial = await client.query(
+          "select redirect_to_my_wall, default_public_visibility from walls_settings where user_id='original-owner'",
+        )
+        assert.deepEqual(initial.rows, [
+          { redirect_to_my_wall: true, default_public_visibility: false },
+        ])
+
+        await client.query(
+          `insert into walls_settings(user_id,default_public_visibility)
+           values ('original-owner',true)
+           on conflict (user_id) do update set default_public_visibility = excluded.default_public_visibility`,
+        )
+        const updated = await client.query(
+          "select redirect_to_my_wall, default_public_visibility from walls_settings where user_id='original-owner'",
+        )
+        assert.deepEqual(updated.rows, [
+          { redirect_to_my_wall: true, default_public_visibility: true },
+        ])
+      },
+    )
   } finally {
     await client.end()
     await rm(temporary, { recursive: true })

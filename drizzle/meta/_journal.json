@@ -85,6 +85,13 @@
       "when": 1797346157799,
       "tag": "0011_walls_file_hot_query_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797743198632,
+      "tag": "0012_settings_default_public_visibility",
+      "breakpoints": true
     }
   ]
 }
