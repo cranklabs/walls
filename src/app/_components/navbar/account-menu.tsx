@@ -35,8 +35,12 @@ const menuItemClassName =
 export function AccountMenu({ user, version, repoUrl }: AccountMenuProps) {
   const pathname = usePathname()
   const { resolvedTheme, setTheme } = useTheme()
-  const [openPathname, setOpenPathname] = useState<string | null>(null)
-  const open = openPathname === pathname
+  const [open, setOpen] = useState(false)
+  const [lastPathname, setLastPathname] = useState(pathname)
+  if (lastPathname !== pathname) {
+    setLastPathname(pathname)
+    if (open) setOpen(false)
+  }
 
   const containerRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -56,7 +60,7 @@ export function AccountMenu({ user, version, repoUrl }: AccountMenuProps) {
   }, [])
 
   const closeMenu = useCallback((returnFocus = false) => {
-    setOpenPathname(null)
+    setOpen(false)
     if (returnFocus) {
       triggerRef.current?.focus()
     }
@@ -109,7 +113,7 @@ export function AccountMenu({ user, version, repoUrl }: AccountMenuProps) {
       event.preventDefault()
       if (!open) {
         pendingFocusRef.current = "first"
-        setOpenPathname(pathname)
+        setOpen(true)
       } else {
         getMenuItems().at(0)?.focus()
       }
@@ -117,7 +121,7 @@ export function AccountMenu({ user, version, repoUrl }: AccountMenuProps) {
       event.preventDefault()
       if (!open) {
         pendingFocusRef.current = "last"
-        setOpenPathname(pathname)
+        setOpen(true)
       } else {
         getMenuItems().at(-1)?.focus()
       }
@@ -161,7 +165,7 @@ export function AccountMenu({ user, version, repoUrl }: AccountMenuProps) {
         aria-label={`${displayName} account menu`}
         className="gap-2 px-2.5 sm:px-3"
         onClick={() => {
-          setOpenPathname((prev) => (prev === pathname ? null : pathname))
+          setOpen((prev) => !prev)
         }}
         onKeyDown={handleTriggerKeyDown}
       >
@@ -178,7 +182,7 @@ export function AccountMenu({ user, version, repoUrl }: AccountMenuProps) {
             aria-hidden="true"
             className="flex size-6 shrink-0 items-center justify-center rounded-full bg-neutral-300/70 text-foreground dark:bg-neutral-700/70"
           >
-            <PiUser className="size-3.5" />
+            <PiUser className="!size-3.5" />
           </span>
         )}
         <span className="hidden max-w-40 truncate sm:inline">
@@ -187,7 +191,7 @@ export function AccountMenu({ user, version, repoUrl }: AccountMenuProps) {
         <PiCaretDown
           aria-hidden="true"
           className={cn(
-            "size-3.5 shrink-0 text-muted-foreground transition-transform duration-150",
+            "!size-3.5 shrink-0 text-muted-foreground transition-transform duration-150",
             open && "rotate-180",
           )}
         />

@@ -105,12 +105,12 @@ export default function RootLayout({
           <div className="flex flex-1 flex-col">
             <Suspense>{children}</Suspense>
           </div>
-          <footer className="border-t border-border/50 px-4 py-4 text-center text-xs text-muted-foreground">
+          <footer className="mt-8 border-t border-border/50 px-4 py-4 text-center text-xs text-muted-foreground">
             <a
               href={WALLS_REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
+              className="inline-flex items-center gap-1.5 rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <PiGithubLogo className="size-3.5" aria-hidden="true" />
               <span>{`Walls · v${env.NEXT_PUBLIC_APP_VERSION}`}</span>
