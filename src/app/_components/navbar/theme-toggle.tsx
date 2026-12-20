@@ -7,16 +7,19 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 export function ThemeToggle() {
-  const { setTheme } = useTheme()
+  const { resolvedTheme, setTheme } = useTheme()
   return (
     <Button
+      type="button"
       variant="secondary"
+      size="icon"
+      aria-label="Toggle theme"
       className="group"
       onClick={() => {
-        setTheme((theme) => (theme === "dark" ? "light" : "dark"))
+        setTheme(resolvedTheme === "dark" ? "light" : "dark")
       }}
     >
-      <div className="relative w-2">
+      <div className="relative size-4" aria-hidden="true">
         <PiMoon
           className={cn(
             "absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 transition-opacity",

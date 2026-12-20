@@ -7,8 +7,11 @@ import { GeistSans } from "geist/font/sans"
 import { type Metadata, type Viewport } from "next"
 import localFont from "next/font/local"
 import { Suspense } from "react"
+import { PiGithubLogo } from "react-icons/pi"
 
-import { Navbar } from "./_components/navbar"
+import { env } from "@/env"
+
+import { Navbar, WALLS_REPO_URL } from "./_components/navbar"
 import { Providers } from "./_components/providers"
 
 export const metadata: Metadata = {
@@ -94,12 +97,25 @@ export default function RootLayout({
       )}
       suppressHydrationWarning
     >
-      <body className="flex h-screen flex-col dark:bg-black">
+      <body className="flex min-h-screen flex-col dark:bg-black">
         <Providers>
           <Suspense>
             <Navbar />
-            {children}
           </Suspense>
+          <div className="flex flex-1 flex-col">
+            <Suspense>{children}</Suspense>
+          </div>
+          <footer className="border-t border-border/50 px-4 py-4 text-center text-xs text-muted-foreground">
+            <a
+              href={WALLS_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
+            >
+              <PiGithubLogo className="size-3.5" aria-hidden="true" />
+              <span>{`Walls · v${env.NEXT_PUBLIC_APP_VERSION}`}</span>
+            </a>
+          </footer>
           <Toaster />
         </Providers>
       </body>
