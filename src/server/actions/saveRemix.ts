@@ -24,6 +24,7 @@ import {
   type RemixConfig,
   type TextBlock,
 } from "../remix/types"
+import { _getSettings } from "../settings"
 
 const FONT_FILES = [
   ...FONTS.map((f) => path.join(process.cwd(), "fonts", f.serverFile)),
@@ -210,6 +211,7 @@ export async function saveRemix(input: {
 
   let resultFileId: number
   let newVariantId: number | null = null
+  let newVariantPublicVisibility = false
 
   if (input.mode === "overwrite") {
     await db
@@ -248,9 +250,13 @@ export async function saveRemix(input: {
       resolvedName = formatRemixFilename(sourceMd.name, n)
     }
 
-    const inheritsFull = isOwner || isAdmin
-    const publicVisibility = inheritsFull ? sourceMd.publicVisibility : false
-    const nsfw = inheritsFull ? sourceMd.nsfw : sourceMd.nsfw
+    // Privacy safeguard: never make a remix of someone else's private wallpaper
+    // public by default, even if the remixer prefers public defaults.
+    const isPrivateNonOwnerSource = !sourceMd.publicVisibility && !isOwner
+    const publicVisibility = isPrivateNonOwnerSource
+      ? false
+      : (await _getSettings(session.user.id)).defaultPublicVisibility
+    const nsfw = sourceMd.nsfw
 
     const inserted = await insertFile({
       userId: session.user.id,
@@ -266,6 +272,7 @@ export async function saveRemix(input: {
     })
 
     newVariantId = inserted.id
+    newVariantPublicVisibility = publicVisibility
     resultFileId = inserted.id
   }
 
@@ -273,6 +280,10 @@ export async function saveRemix(input: {
 
   if (input.mode === "new-variant" && newVariantId !== null) {
     revalidatePath(`/walls/${newVariantId}`)
+    revalidatePath("/my-walls")
+    if (newVariantPublicVisibility) {
+      revalidatePath("/")
+    }
   }
 
   if (input.mode === "overwrite") {

@@ -10,6 +10,7 @@ import {
 
 import { getSession } from "../auth"
 import { existsFileName, insertFile } from "../db/queries"
+import { _getSettings } from "../settings"
 import {
   processWallpaperImage,
   WALLPAPER_MAX_BYTES,
@@ -67,6 +68,8 @@ export async function uploadFile(file: File) {
 
   const resolvedName = formatWallpaperFilename(basename, count)
   const base64 = fromByteArray(processed.buffer)
+  const userSettings = await _getSettings(session.user.id)
+  const publicVisibility = userSettings.defaultPublicVisibility
 
   await insertFile({
     userId: session.user.id,
@@ -75,9 +78,13 @@ export async function uploadFile(file: File) {
     height: processed.height,
     width: processed.width,
     size: processed.size,
+    publicVisibility,
   })
 
   revalidatePath("/my-walls")
+  if (publicVisibility) {
+    revalidatePath("/")
+  }
 
   return {
     status: "success" as const,

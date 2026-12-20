@@ -27,6 +27,7 @@ import {
   loadAdminUsersPageAction,
   type LoadAdminPageResult,
 } from "@/server/actions/load-admin-pages"
+import { setDefaultPublicVisibility } from "@/server/actions/set-default-public-visibility"
 import { setSelfAbsorbedMode } from "@/server/actions/toggle-self-absorbed"
 import type {
   getAllUsers,
@@ -190,6 +191,41 @@ export function Settings({
   hasPassword: boolean
   adminData: AdminData | null
 }) {
+  const [defaultPublicVisibility, setDefaultPublicVisibilityState] = useState(
+    settings.defaultPublicVisibility,
+  )
+  const [syncedDefaultVisibility, setSyncedDefaultVisibility] = useState(
+    settings.defaultPublicVisibility,
+  )
+  const [savingDefaultVisibility, setSavingDefaultVisibility] = useState(false)
+
+  if (syncedDefaultVisibility !== settings.defaultPublicVisibility) {
+    setSyncedDefaultVisibility(settings.defaultPublicVisibility)
+    setDefaultPublicVisibilityState(settings.defaultPublicVisibility)
+  }
+
+  async function handleDefaultVisibilityChange(nextValue: boolean) {
+    if (savingDefaultVisibility) return
+    const previous = defaultPublicVisibility
+    setDefaultPublicVisibilityState(nextValue)
+    setSavingDefaultVisibility(true)
+    try {
+      const resp = await setDefaultPublicVisibility(nextValue)
+      if (resp.success) {
+        setDefaultPublicVisibilityState(resp.defaultPublicVisibility)
+        toast.success(resp.message)
+      } else {
+        setDefaultPublicVisibilityState(previous)
+        toast.error(resp.message)
+      }
+    } catch {
+      setDefaultPublicVisibilityState(previous)
+      toast.error("Failed to update default visibility")
+    } finally {
+      setSavingDefaultVisibility(false)
+    }
+  }
+
   return (
     <div className="mx-auto w-full px-4 md:w-4/5 md:px-0">
       <div className="font-clash text-4xl font-bold">Settings</div>
@@ -211,6 +247,27 @@ export function Settings({
               } else {
                 toast.error(resp.message)
               }
+            }}
+          />
+        </div>
+      </Card>
+      <Card className="mt-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-col">
+            <div className="font-semibold">
+              Default New Wallpapers to Public
+            </div>
+            <div className="text-sm text-neutral-400">
+              Newly uploaded and remixed wallpapers will default to Public when
+              enabled, or Private when off. Existing wallpapers are unchanged.
+            </div>
+          </div>
+          <Switch
+            aria-label="Default New Wallpapers to Public"
+            checked={defaultPublicVisibility}
+            disabled={savingDefaultVisibility}
+            onCheckedChange={(checked) => {
+              void handleDefaultVisibilityChange(checked)
             }}
           />
         </div>

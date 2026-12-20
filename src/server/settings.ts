@@ -10,6 +10,7 @@ export function defaultSettings(userId: string): UserSettings {
   return {
     userId,
     redirectToMyWall: false,
+    defaultPublicVisibility: false,
   }
 }
 

@@ -231,7 +231,11 @@ test("_getSettings returns default settings on missing row with 1 SELECT and 0 w
   const result = await _getSettings("user-new")
 
   assert.deepEqual(result, defaultSettings("user-new"))
-  assert.deepEqual(result, { userId: "user-new", redirectToMyWall: false })
+  assert.deepEqual(result, {
+    userId: "user-new",
+    redirectToMyWall: false,
+    defaultPublicVisibility: false,
+  })
   assert.equal(operations.length, 1)
   assert.equal(operations[0].type, "select")
   assert.equal(operations[0].table, settings)
@@ -253,6 +257,7 @@ test("_getSettings handles concurrent first visits without writes or PK races", 
     assert.deepEqual(result, {
       userId: "user-concurrent",
       redirectToMyWall: false,
+      defaultPublicVisibility: false,
     })
   }
   assert.equal(operations.length, 3)
@@ -263,7 +268,11 @@ test("_getSettings handles concurrent first visits without writes or PK races", 
 })
 
 test("_getSettings returns persisted settings row when present", async () => {
-  const stored = { userId: "user-existing", redirectToMyWall: true }
+  const stored = {
+    userId: "user-existing",
+    redirectToMyWall: true,
+    defaultPublicVisibility: true,
+  }
   const { operations } = setupMocks({
     selectHandler: () => [stored],
   })
@@ -289,7 +298,9 @@ test("_getRedirectToMyWallCurrentUser skips DB when signed out and reads once wh
 
   const signedInTrue = setupMocks({
     session: { user: { id: "u2" } },
-    selectHandler: () => [{ userId: "u2", redirectToMyWall: true }],
+    selectHandler: () => [
+      { userId: "u2", redirectToMyWall: true, defaultPublicVisibility: false },
+    ],
   })
   assert.equal(await _getRedirectToMyWallCurrentUser(), true)
   assert.equal(signedInTrue.operations.length, 1)
