@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.17.0](https://github.com/cranklabs/walls/compare/v1.16.1...v1.17.0) (2026-12-20)
+
+
+### Features
+
+* **auth:** improve sign-in error display with state_not_found and issue reporting ([#106](https://github.com/cranklabs/walls/issues/106)) ([7bf3127](https://github.com/cranklabs/walls/commit/7bf312778c5b7fb8217371b072dddcc16e264974))
+* **gallery:** add optional list view toggle with persisted view mode ([#108](https://github.com/cranklabs/walls/issues/108)) ([14b31bd](https://github.com/cranklabs/walls/commit/14b31bd601599b1f61346a21d2d57c3176b1c93d))
+* **navbar:** consolidate signed-in controls into account menu and fix repo link ([#107](https://github.com/cranklabs/walls/issues/107)) ([0150e90](https://github.com/cranklabs/walls/commit/0150e905c040fe44faad4e068b19b3782c6296e2))
+* **settings:** allow adjusting default visibility for new wallpapers ([#105](https://github.com/cranklabs/walls/issues/105)) ([00f56ce](https://github.com/cranklabs/walls/commit/00f56ce61dfd9863b0ef2a658fb32cf358da8e0a))
+
 ## [1.16.1](https://github.com/cranklabs/walls/compare/v1.16.0...v1.16.1) (2026-12-15)
 
 
