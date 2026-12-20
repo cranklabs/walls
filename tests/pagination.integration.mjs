@@ -115,16 +115,16 @@ test("cursor pagination over galleries, profiles, and admin tables against Postg
     // Seed wallpapers including identical timestamps AND sub-millisecond microsecond differences
     const insertedFiles = await client.query(`
       INSERT INTO walls_file (name, base64, uploaded_by, uploaded_at, height, width, size, nsfw, public_visibility, view_count) VALUES
-        ('pub-0-newest.jpg',    'YQ==', 'u-a', '2026-06-05 12:00:00.000000', 100, 100, 10, 0, true,  10),
-        ('pub-0-tie-low.jpg',   'YQ==', 'u-a', '2026-06-04 12:00:00.123456', 100, 100, 10, 0, true,  20),
-        ('pub-0-tie-mid.jpg',   'YQ==', 'u-b', '2026-06-04 12:00:00.123456', 100, 100, 10, 0, true,  30),
-        ('pub-0-tie-high.jpg',  'YQ==', 'u-a', '2026-06-04 12:00:00.123456', 100, 100, 10, 0, true,  40),
-        ('pub-0-micro-hi.jpg',  'YQ==', 'u-b', '2026-06-03 12:00:00.123600', 100, 100, 10, 0, true,  5),
-        ('pub-0-micro-lo.jpg',  'YQ==', 'u-b', '2026-06-03 12:00:00.123200', 100, 100, 10, 0, true,  5),
-        ('pub-1-mild.jpg',      'YQ==', 'u-a', '2026-06-04 12:00:00.123456', 100, 100, 10, 1, true,  15),
-        ('pub-2-explicit.jpg',  'YQ==', 'u-a', '2026-06-06 12:00:00.000000', 100, 100, 10, 2, true,  25),
-        ('priv-0-a.jpg',        'YQ==', 'u-a', '2026-06-04 12:00:00.123456', 100, 100, 10, 0, false, 100),
-        ('priv-1-a.jpg',        'YQ==', 'u-a', '2026-06-02 12:00:00.000000', 100, 100, 10, 1, false, 50)
+        ('pub-0-newest.jpg',    'YQ==', 'u-a', '2026-06-05 12:00:00.000000', 2160, 3840, 2048000, 0, true,  10),
+        ('pub-0-tie-low.jpg',   'YQ==', 'u-a', '2026-06-04 12:00:00.123456', 1080, 1920, 512000,  0, true,  20),
+        ('pub-0-tie-mid.jpg',   'YQ==', 'u-b', '2026-06-04 12:00:00.123456', 1440, 2560, 1024000, 0, true,  30),
+        ('pub-0-tie-high.jpg',  'YQ==', 'u-a', '2026-06-04 12:00:00.123456', 1440, 3440, 1536000, 0, true,  40),
+        ('pub-0-micro-hi.jpg',  'YQ==', 'u-b', '2026-06-03 12:00:00.123600', 100,  100,  10,      0, true,  5),
+        ('pub-0-micro-lo.jpg',  'YQ==', 'u-b', '2026-06-03 12:00:00.123200', 100,  100,  10,      0, true,  5),
+        ('pub-1-mild.jpg',      'YQ==', 'u-a', '2026-06-04 12:00:00.123456', 100,  100,  10,      1, true,  15),
+        ('pub-2-explicit.jpg',  'YQ==', 'u-a', '2026-06-06 12:00:00.000000', 100,  100,  10,      2, true,  25),
+        ('priv-0-a.jpg',        'YQ==', 'u-a', '2026-06-04 12:00:00.123456', 1600, 2560, 900000,  0, false, 100),
+        ('priv-1-a.jpg',        'YQ==', 'u-a', '2026-06-02 12:00:00.000000', 100,  100,  10,      1, false, 50)
       RETURNING id, name
     `)
     const fileIdByName = new Map(insertedFiles.rows.map((r) => [r.name, r.id]))
@@ -173,6 +173,33 @@ test("cursor pagination over galleries, profiles, and admin tables against Postg
         )
         assert.equal(new Set(sfw.items.map((w) => w.id)).size, 6)
         assert.equal(sfw.pages, 3)
+
+        // Verify metadata & batched heartCount fields on homepage items (and never base64)
+        const newest = sfw.items[0]
+        assert.equal("base64" in newest, false)
+        assert.deepEqual(
+          {
+            name: newest.name,
+            width: newest.width,
+            height: newest.height,
+            size: newest.size,
+            viewCount: newest.viewCount,
+            uploadedAt: newest.uploadedAt,
+            publicVisibility: newest.publicVisibility,
+            heartCount: newest.heartCount,
+          },
+          {
+            name: "pub-0-newest.jpg",
+            width: 3840,
+            height: 2160,
+            size: 2048000,
+            viewCount: 10,
+            uploadedAt: "2026-06-05T12:00:00.000000Z",
+            publicVisibility: true,
+            heartCount: 1,
+          },
+        )
+        assert.equal(sfw.items[1].heartCount, 0)
 
         // Exact boundary check: limit === total rows returns nextCursor === null
         const exactBoundary = await queries.getHomepageImages({
@@ -232,6 +259,38 @@ test("cursor pagination over galleries, profiles, and admin tables against Postg
           ],
         )
 
+        // Verify getUploads exposes publicVisibility, metadata, and batched heartCount
+        const privateWall = sfw.items.find((w) => w.name === "priv-0-a.jpg")
+        assert.ok(privateWall)
+        assert.equal("base64" in privateWall, false)
+        assert.deepEqual(
+          {
+            width: privateWall.width,
+            height: privateWall.height,
+            size: privateWall.size,
+            viewCount: privateWall.viewCount,
+            uploadedAt: privateWall.uploadedAt,
+            publicVisibility: privateWall.publicVisibility,
+            heartCount: privateWall.heartCount,
+          },
+          {
+            width: 2560,
+            height: 1600,
+            size: 900000,
+            viewCount: 100,
+            uploadedAt: "2026-06-04T12:00:00.123456Z",
+            publicVisibility: false,
+            heartCount: 2,
+          },
+        )
+
+        // Empty uploads page returns empty items with null cursor
+        const emptyUploads = await queries.getUploads("u-e", {
+          limit: 2,
+          maxNsfw: 2,
+        })
+        assert.deepEqual(emptyUploads, { items: [], nextCursor: null })
+
         const all = await collectAllPages((cursor) =>
           queries.getUploads("u-a", { cursor, limit: 2, maxNsfw: 2 }),
         )
@@ -270,6 +329,16 @@ test("cursor pagination over galleries, profiles, and admin tables against Postg
           allWalls.items.filter((w) => !w.publicVisibility).length,
           2,
         )
+        const profilePrivate = allWalls.items.find(
+          (w) => w.name === "priv-0-a.jpg",
+        )
+        assert.ok(profilePrivate)
+        assert.equal(profilePrivate.heartCount, 2)
+        assert.equal(profilePrivate.width, 2560)
+        assert.equal(profilePrivate.height, 1600)
+        assert.equal(profilePrivate.size, 900000)
+        assert.equal(profilePrivate.viewCount, 100)
+        assert.equal(profilePrivate.uploadedAt, "2026-06-04T12:00:00.123456Z")
 
         const publicStats = await queries.getProfileStats("u-a", {
           includePrivate: false,

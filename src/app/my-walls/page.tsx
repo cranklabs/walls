@@ -28,6 +28,7 @@ export default async function Page() {
           initialImages={page.items}
           initialNextCursor={page.nextCursor}
           source={{ kind: "my-walls" }}
+          showVisibilityBadge
         />
       </div>
     </div>

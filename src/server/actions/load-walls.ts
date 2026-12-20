@@ -24,6 +24,13 @@ export type WallImageItem = {
   id: number
   name: string
   nsfw: number
+  width: number
+  height: number
+  size: number
+  viewCount: number
+  uploadedAt: string
+  publicVisibility: boolean
+  heartCount: number
   isPrivate?: boolean
 }
 
@@ -181,9 +188,7 @@ export async function loadProfileWallsAction(input: {
   return {
     ok: true,
     items: page.items.map((w) => ({
-      id: w.id,
-      name: w.name,
-      nsfw: w.nsfw,
+      ...w,
       isPrivate: !w.publicVisibility,
     })),
     nextCursor: page.nextCursor,

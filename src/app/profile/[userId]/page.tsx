@@ -183,13 +183,12 @@ export default async function Page({
         {stats.walls > 0 ? (
           <Wall
             initialImages={wallsPage.items.map((w) => ({
-              id: w.id,
-              name: w.name,
-              nsfw: w.nsfw,
+              ...w,
               isPrivate: !w.publicVisibility,
             }))}
             initialNextCursor={wallsPage.nextCursor}
             source={{ kind: "profile", userId: user.id }}
+            showVisibilityBadge={includePrivate}
           />
         ) : (
           <div className="flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed px-6 py-14 text-center">

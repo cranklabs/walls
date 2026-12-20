@@ -24,6 +24,7 @@ import {
 import {
   appSettings,
   file,
+  heart,
   invite,
   inviteRequest,
   users,
@@ -426,8 +427,9 @@ test("loadHomepageWallsAction enforces guest viewing policy and blocks blocked u
     )
   }
 
-  // Signed-out when guest viewing is enabled -> allowed and never selects base64
+  // Signed-out when guest viewing is enabled -> allowed, never selects base64, and batches heart counts
   {
+    let heartOp = null
     const { operations } = setupMocks({
       session: null,
       selectHandler: (op) => {
@@ -440,21 +442,40 @@ test("loadHomepageWallsAction enforces guest viewing policy and blocks blocked u
               id: 3,
               name: "c.jpg",
               nsfw: 0,
+              width: 3840,
+              height: 2160,
+              size: 2_500_000,
+              viewCount: 120,
+              publicVisibility: true,
               uploadedAtCursor: "2026-01-03T00:00:00.000000Z",
             },
             {
               id: 2,
               name: "b.jpg",
               nsfw: 0,
+              width: 2560,
+              height: 1440,
+              size: 1_200_000,
+              viewCount: 45,
+              publicVisibility: true,
               uploadedAtCursor: "2026-01-02T00:00:00.000000Z",
             },
             {
               id: 1,
               name: "a.jpg",
               nsfw: 0,
+              width: 1920,
+              height: 1080,
+              size: 800_000,
+              viewCount: 10,
+              publicVisibility: true,
               uploadedAtCursor: "2026-01-01T00:00:00.000000Z",
             },
           ]
+        }
+        if (op.table === heart) {
+          heartOp = op
+          return [{ fileId: 3, count: 7 }]
         }
         return []
       },
@@ -463,14 +484,62 @@ test("loadHomepageWallsAction enforces guest viewing policy and blocks blocked u
     assert.deepEqual(res, {
       ok: true,
       items: [
-        { id: 3, name: "c.jpg", nsfw: 0 },
-        { id: 2, name: "b.jpg", nsfw: 0 },
+        {
+          id: 3,
+          name: "c.jpg",
+          nsfw: 0,
+          width: 3840,
+          height: 2160,
+          size: 2_500_000,
+          viewCount: 120,
+          uploadedAt: "2026-01-03T00:00:00.000000Z",
+          publicVisibility: true,
+          heartCount: 7,
+        },
+        {
+          id: 2,
+          name: "b.jpg",
+          nsfw: 0,
+          width: 2560,
+          height: 1440,
+          size: 1_200_000,
+          viewCount: 45,
+          uploadedAt: "2026-01-02T00:00:00.000000Z",
+          publicVisibility: true,
+          heartCount: 0,
+        },
       ],
       nextCursor: { uploadedAt: "2026-01-02T00:00:00.000000Z", id: 2 },
     })
     assert.deepEqual(
       operations.map((o) => o.table),
-      [appSettings, file],
+      [appSettings, file, heart],
+    )
+    assert.ok(
+      heartOp?.where,
+      "expected walls_heart count query to have a WHERE clause",
+    )
+    assert.equal(collectSqlColumnNames(heartOp.where).has("file_id"), true)
+    assert.ok(
+      Array.isArray(heartOp?.groupBy) && heartOp.groupBy.length === 1,
+      "expected walls_heart count query to GROUP BY file_id",
+    )
+  }
+
+  // Empty homepage skips walls_heart query completely
+  {
+    const { operations } = setupMocks({
+      session: { user: { id: "u1", isAdmin: false, blocked: false } },
+      selectHandler: (op) => {
+        if (op.table === file) return []
+        throw new Error("Should not query walls_heart when wall page is empty")
+      },
+    })
+    const res = await loadHomepageWallsAction({ maxNsfw: 0 })
+    assert.deepEqual(res, { ok: true, items: [], nextCursor: null })
+    assert.deepEqual(
+      operations.map((o) => o.table),
+      [file],
     )
   }
 
@@ -527,26 +596,52 @@ test("loadMyWallsAction requires an active signed-in session and validates input
     const { operations } = setupMocks({
       session: { user: { id: "u1", blocked: false } },
       selectHandler: (op) => {
-        assert.equal(op.table, file)
-        assert.equal("base64" in op.fields, false)
-        assert.equal(op.limit, DEFAULT_WALL_PAGE_SIZE + 1)
-        return [
-          {
-            id: 5,
-            name: "mine.jpg",
-            nsfw: 1,
-            uploadedAtCursor: "2026-01-05T00:00:00.000000Z",
-          },
-        ]
+        if (op.table === file) {
+          assert.equal("base64" in op.fields, false)
+          assert.equal(op.limit, DEFAULT_WALL_PAGE_SIZE + 1)
+          return [
+            {
+              id: 5,
+              name: "mine.jpg",
+              nsfw: 1,
+              width: 1920,
+              height: 1080,
+              size: 512_000,
+              viewCount: 33,
+              publicVisibility: false,
+              uploadedAtCursor: "2026-01-05T00:00:00.000000Z",
+            },
+          ]
+        }
+        if (op.table === heart) {
+          return [{ fileId: 5, count: 2 }]
+        }
+        throw new Error("Unexpected table queried")
       },
     })
     const res = await loadMyWallsAction({ maxNsfw: 1 })
     assert.deepEqual(res, {
       ok: true,
-      items: [{ id: 5, name: "mine.jpg", nsfw: 1 }],
+      items: [
+        {
+          id: 5,
+          name: "mine.jpg",
+          nsfw: 1,
+          width: 1920,
+          height: 1080,
+          size: 512_000,
+          viewCount: 33,
+          uploadedAt: "2026-01-05T00:00:00.000000Z",
+          publicVisibility: false,
+          heartCount: 2,
+        },
+      ],
       nextCursor: null,
     })
-    assert.equal(operations.length, 1)
+    assert.deepEqual(
+      operations.map((o) => o.table),
+      [file, heart],
+    )
   }
 })
 
@@ -597,22 +692,47 @@ test("loadProfileWallsAction enforces guest access and derives includePrivate st
     setupMocks({
       session,
       selectHandler: (op) => {
-        whereColumns = collectSqlColumnNames(op.where)
-        return [
-          {
-            id: 10,
-            name: "secret.jpg",
-            nsfw: 0,
-            publicVisibility: false,
-            uploadedAtCursor: "2026-01-10T00:00:00.000000Z",
-          },
-        ]
+        if (op.table === file) {
+          assert.equal("base64" in op.fields, false)
+          whereColumns = collectSqlColumnNames(op.where)
+          return [
+            {
+              id: 10,
+              name: "secret.jpg",
+              nsfw: 0,
+              width: 3440,
+              height: 1440,
+              size: 1_500_000,
+              viewCount: 88,
+              publicVisibility: false,
+              uploadedAtCursor: "2026-01-10T00:00:00.000000Z",
+            },
+          ]
+        }
+        if (op.table === heart) {
+          return [{ fileId: 10, count: 4 }]
+        }
+        return []
       },
     })
     const res = await loadProfileWallsAction({ userId: "owner-1", maxNsfw: 0 })
     assert.deepEqual(res, {
       ok: true,
-      items: [{ id: 10, name: "secret.jpg", nsfw: 0, isPrivate: true }],
+      items: [
+        {
+          id: 10,
+          name: "secret.jpg",
+          nsfw: 0,
+          width: 3440,
+          height: 1440,
+          size: 1_500_000,
+          viewCount: 88,
+          uploadedAt: "2026-01-10T00:00:00.000000Z",
+          publicVisibility: false,
+          heartCount: 4,
+          isPrivate: true,
+        },
+      ],
       nextCursor: null,
     })
     assert.equal(whereColumns.has("public_visibility"), false)
