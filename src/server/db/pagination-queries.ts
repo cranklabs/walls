@@ -33,11 +33,16 @@ export type WallRow = {
   id: number
   name: string
   nsfw: number
+  width: number
+  height: number
+  size: number
+  viewCount: number
+  uploadedAt: string
+  publicVisibility: boolean
+  heartCount: number
 }
 
-export type ProfileWallRow = WallRow & {
-  publicVisibility: boolean
-}
+export type ProfileWallRow = WallRow
 
 export type AdminUserRow = {
   id: string
@@ -83,10 +88,83 @@ const fileUploadedAtCursorSql = sql<string>`to_char(${file.uploadedAt}, 'YYYY-MM
  * exact production queries against a disposable Postgres fixture.
  */
 export function createPaginationQueries(db: Database) {
+  async function getHeartCountMap(
+    fileIds: number[],
+  ): Promise<Map<number, number>> {
+    if (fileIds.length === 0) return new Map()
+    const rows = await db
+      .select({
+        fileId: heart.fileId,
+        count: count(),
+      })
+      .from(heart)
+      .where(inArray(heart.fileId, fileIds))
+      .groupBy(heart.fileId)
+    return new Map(rows.map((row) => [row.fileId, Number(row.count)]))
+  }
+
+  async function selectWallPage(
+    conditions: SQL[],
+    limit?: number,
+  ): Promise<CursorPage<WallRow, WallCursor>> {
+    const pageSize = clampWallPageSize(limit)
+
+    const rows = await db
+      .select({
+        id: file.id,
+        name: file.name,
+        nsfw: file.nsfw,
+        width: file.width,
+        height: file.height,
+        size: file.size,
+        viewCount: file.viewCount,
+        publicVisibility: file.publicVisibility,
+        uploadedAtCursor: fileUploadedAtCursorSql,
+      })
+      .from(file)
+      .where(and(...conditions))
+      .orderBy(desc(file.uploadedAt), desc(file.id))
+      .limit(pageSize + 1)
+
+    const page = buildCursorPage(rows, pageSize, (row) => ({
+      uploadedAt: row.uploadedAtCursor,
+      id: row.id,
+    }))
+
+    const heartCounts = await getHeartCountMap(page.items.map((row) => row.id))
+
+    return {
+      items: page.items.map(
+        ({
+          id,
+          name,
+          nsfw,
+          width,
+          height,
+          size,
+          viewCount,
+          publicVisibility,
+          uploadedAtCursor,
+        }) => ({
+          id,
+          name,
+          nsfw,
+          width,
+          height,
+          size,
+          viewCount,
+          uploadedAt: uploadedAtCursor,
+          publicVisibility,
+          heartCount: heartCounts.get(id) ?? 0,
+        }),
+      ),
+      nextCursor: page.nextCursor,
+    }
+  }
+
   async function getHomepageImages(
     options?: WallQueryOptions,
   ): Promise<CursorPage<WallRow, WallCursor>> {
-    const pageSize = clampWallPageSize(options?.limit)
     const conditions: SQL[] = [eq(file.publicVisibility, true)]
     if (options?.maxNsfw !== undefined) {
       conditions.push(lte(file.nsfw, options.maxNsfw))
@@ -95,34 +173,13 @@ export function createPaginationQueries(db: Database) {
       conditions.push(wallKeysetCondition(options.cursor))
     }
 
-    const rows = await db
-      .select({
-        id: file.id,
-        name: file.name,
-        nsfw: file.nsfw,
-        uploadedAtCursor: fileUploadedAtCursorSql,
-      })
-      .from(file)
-      .where(and(...conditions))
-      .orderBy(desc(file.uploadedAt), desc(file.id))
-      .limit(pageSize + 1)
-
-    const page = buildCursorPage(rows, pageSize, (row) => ({
-      uploadedAt: row.uploadedAtCursor,
-      id: row.id,
-    }))
-
-    return {
-      items: page.items.map(({ id, name, nsfw }) => ({ id, name, nsfw })),
-      nextCursor: page.nextCursor,
-    }
+    return selectWallPage(conditions, options?.limit)
   }
 
   async function getUploads(
     userId: string,
     options?: WallQueryOptions,
   ): Promise<CursorPage<WallRow, WallCursor>> {
-    const pageSize = clampWallPageSize(options?.limit)
     const conditions: SQL[] = [eq(file.uploadedBy, userId)]
     if (options?.maxNsfw !== undefined) {
       conditions.push(lte(file.nsfw, options.maxNsfw))
@@ -131,27 +188,7 @@ export function createPaginationQueries(db: Database) {
       conditions.push(wallKeysetCondition(options.cursor))
     }
 
-    const rows = await db
-      .select({
-        id: file.id,
-        name: file.name,
-        nsfw: file.nsfw,
-        uploadedAtCursor: fileUploadedAtCursorSql,
-      })
-      .from(file)
-      .where(and(...conditions))
-      .orderBy(desc(file.uploadedAt), desc(file.id))
-      .limit(pageSize + 1)
-
-    const page = buildCursorPage(rows, pageSize, (row) => ({
-      uploadedAt: row.uploadedAtCursor,
-      id: row.id,
-    }))
-
-    return {
-      items: page.items.map(({ id, name, nsfw }) => ({ id, name, nsfw })),
-      nextCursor: page.nextCursor,
-    }
+    return selectWallPage(conditions, options?.limit)
   }
 
   async function getUploadCount(userId: string): Promise<number> {
@@ -166,7 +203,6 @@ export function createPaginationQueries(db: Database) {
     userId: string,
     options: ProfileWallQueryOptions,
   ): Promise<CursorPage<ProfileWallRow, WallCursor>> {
-    const pageSize = clampWallPageSize(options.limit)
     const conditions: SQL[] = [wallsOf(userId, options.includePrivate)]
     if (options.maxNsfw !== undefined) {
       conditions.push(lte(file.nsfw, options.maxNsfw))
@@ -175,33 +211,7 @@ export function createPaginationQueries(db: Database) {
       conditions.push(wallKeysetCondition(options.cursor))
     }
 
-    const rows = await db
-      .select({
-        id: file.id,
-        name: file.name,
-        nsfw: file.nsfw,
-        publicVisibility: file.publicVisibility,
-        uploadedAtCursor: fileUploadedAtCursorSql,
-      })
-      .from(file)
-      .where(and(...conditions))
-      .orderBy(desc(file.uploadedAt), desc(file.id))
-      .limit(pageSize + 1)
-
-    const page = buildCursorPage(rows, pageSize, (row) => ({
-      uploadedAt: row.uploadedAtCursor,
-      id: row.id,
-    }))
-
-    return {
-      items: page.items.map(({ id, name, nsfw, publicVisibility }) => ({
-        id,
-        name,
-        nsfw,
-        publicVisibility,
-      })),
-      nextCursor: page.nextCursor,
-    }
+    return selectWallPage(conditions, options.limit)
   }
 
   async function getProfileStats(
