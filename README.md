@@ -323,7 +323,16 @@ The registry and image names are defined in `.github/workflows/release.yml`. The
 
 ### Applying migrations
 
-Before starting or updating the app, run the migration image with the **same version tag** as the app image. Provide `DATABASE_URL` for the target PostgreSQL database and, if needed, `DATABASE_SSL=true`. For example, with `WALLS_VERSION` set to an [available version tag](#container-images) in the form `vX.Y.Z` and `DATABASE_URL` exported in your shell:
+Before starting or updating the app, run the migration image with the **same version tag** as the app image. Provide `DATABASE_URL` for the target PostgreSQL database and, if needed, `DATABASE_SSL=true`.
+
+Set `WALLS_VERSION` to a version tag in the form `vX.Y.Z`, then check that both images exist. A version on the GitHub Releases page may have no images, or they may have been [removed](#container-images):
+
+```bash
+docker buildx imagetools inspect "cr.guneet.dev/walls/migrate:${WALLS_VERSION}"
+docker buildx imagetools inspect "cr.guneet.dev/walls/app:${WALLS_VERSION}"
+```
+
+If either command reports `not found`, choose another version. Otherwise, with `DATABASE_URL` exported in your shell:
 
 ```bash
 docker login cr.guneet.dev
