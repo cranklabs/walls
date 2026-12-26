@@ -14,6 +14,9 @@ edit that file by hand.
   SBOM and provenance attestations, smoke-test each pushed digest against a
   throwaway PostgreSQL, then tag `vX.Y.Z`, `vX.Y`, `vX` and `latest`. Unprefixed
   version tags are no longer published; existing ones stay in the registry.
+  _Note added 2026-12-26: the registry now keeps only the latest 2 published versions
+  of each image, so do not rely on older tags. See
+  [Container images](../README.md#container-images)._
 - Remove the manual force-push jobs and the one-off v1.11 recovery workflow, and pin
   every action to a commit SHA. This log moved here from `CHANGELOG.md`.
   Task: https://github.com/cranklabs/walls/issues/51.
