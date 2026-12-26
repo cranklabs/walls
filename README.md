@@ -332,7 +332,7 @@ docker buildx imagetools inspect "cr.guneet.dev/walls/migrate:${WALLS_VERSION}"
 docker buildx imagetools inspect "cr.guneet.dev/walls/app:${WALLS_VERSION}"
 ```
 
-If either command reports `not found`, choose another version. Otherwise, with `DATABASE_URL` exported in your shell:
+If either command reports `not found`, set `WALLS_VERSION` to another version and check again. For any other error, fix it before you continue. When both images are found, and with `DATABASE_URL` exported in your shell, run:
 
 ```bash
 docker login cr.guneet.dev
