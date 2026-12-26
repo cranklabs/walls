@@ -306,7 +306,9 @@ If publishing fails, fix the cause and use **Re-run failed jobs** on the release
 | `cr.guneet.dev/walls/app`     | Next.js application, listening on port `3000`               |
 | `cr.guneet.dev/walls/migrate` | One-shot job that runs `drizzle-kit migrate` and then exits |
 
-Each release `vX.Y.Z` publishes both images as `vX.Y.Z`, `vX.Y`, `vX` and `latest` (the aliases move only for the newest release). Releases up to `v1.12.0` were published with unprefixed tags (for example `1.12.0`); those stay in the registry, but new releases use only `v`-prefixed tags. Deployments should pin an exact version tag, preferably with its digest, never `latest` or an alias.
+Each release `vX.Y.Z` publishes both images as `vX.Y.Z`, `vX.Y`, `vX` and `latest` (the aliases move only for the newest release). Releases after `v1.12.0` use only `v`-prefixed version tags. Deployments should pin an exact version tag, preferably with its digest, never `latest` or an alias.
+
+`cr.guneet.dev` keeps only the latest 2 published versions of each image. Older versions may still be there, but do not rely on them: they can be deleted. If you pin a version, upgrade before it is removed, or build it from its Git tag. An image you build yourself has a different digest.
 
 The `app` target is the default Docker build target. Build the migration image explicitly with `docker build --target migrate .`. It includes Drizzle Kit, the migration configuration, and the committed `drizzle/` migration files; it does not need the app's auth or SMTP environment variables.
 
@@ -321,7 +323,7 @@ The registry and image names are defined in `.github/workflows/release.yml`. The
 
 ### Applying migrations
 
-Before starting or updating the app, run the migration image with the **same version tag** as the app image. Provide `DATABASE_URL` for the target PostgreSQL database and, if needed, `DATABASE_SSL=true`. For example, with `WALLS_VERSION` set to a published version tag (for example `v1.13.0`) and `DATABASE_URL` exported in your shell:
+Before starting or updating the app, run the migration image with the **same version tag** as the app image. Provide `DATABASE_URL` for the target PostgreSQL database and, if needed, `DATABASE_SSL=true`. For example, with `WALLS_VERSION` set to an [available version tag](#container-images) in the form `vX.Y.Z` and `DATABASE_URL` exported in your shell:
 
 ```bash
 docker login cr.guneet.dev
